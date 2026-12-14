@@ -1,0 +1,21 @@
+export type Category = { id: string; name: string; icon: string; income: boolean; essential: boolean }
+export type CategoryTotal = { categoryId: string; name: string; icon: string; amount: number; count: number; share: number }
+export type DayPoint = { date: string; expenses: number; cumulativeBalance: number }
+export type MonthSummary = {
+  year: number; month: number; income: number; expenses: number; balance: number; savingsRate: number
+  categories: CategoryTotal[]; days: DayPoint[]
+}
+export type MonthTrend = { year: number; month: number; income: number; expenses: number; balance: number }
+export type Insight = { kind: 'small' | 'growth' | 'subscriptions'; title: string; detail: string; yearlySaving: number; categoryId: string | null }
+export type Subscription = { name: string; categoryId: string; monthlyAmount: number; yearlyAmount: number; months: number; lastPayment: string }
+export type CategoryAverage = { categoryId: string; name: string; icon: string; monthlyAverage: number; essential: boolean }
+export type MonthView = { summary: MonthSummary; insights: Insight[]; subscriptions: Subscription[]; trend: MonthTrend[]; averages: CategoryAverage[] }
+export type Tx = {
+  id: string; date: string; amount: number; currency: string; description: string; counterparty: string; account: string
+  categoryId: string; categoryManual: boolean; isTransfer: boolean
+}
+export type CsvMapping = { date: number; description: number; amount?: number | null; counterparty?: number | null; debit?: number | null; credit?: number | null; currency?: number | null; headerRow: number }
+export type CsvPreview = { delimiter: string; header: string[]; rows: string[][]; guess: CsvMapping | null }
+export type ImportResponse = { added: number; duplicates: number; transfers: number; errors: string[]; needsMapping: CsvPreview | null }
+export type Account = { account: string; count: number; from: string; to: string }
+export type Rule = { id: number; phrase: string; categoryId: string }

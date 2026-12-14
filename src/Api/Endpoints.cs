@@ -72,6 +72,29 @@ public static class Endpoints
             return Results.Ok(new ImportResponse(fresh.Count, parsed.Transactions.Count - fresh.Count, transfers, parsed.Errors, null));
         }).DisableAntiforgery();
 
+        // Przykładowe dane (osoba fikcyjna) – do wypróbowania aplikacji bez własnych wyciągów. Tylko przy pustej bazie.
+        api.MapPost("/demo", async (Db db) =>
+        {
+            if (await db.Transactions.AnyAsync()) return Results.BadRequest(new { error = "Przykładowe dane można wczytać tylko do pustej bazy." });
+            var mbank = Samples.SampleStatements.MBankCsv();
+            var revolut = Samples.SampleStatements.RevolutCsv();
+            db.Transactions.AddRange(CsvImport.Read(mbank, CsvImport.Preview(mbank).Guess!, "mBank (przykład)").Transactions);
+            db.Transactions.AddRange(CsvImport.Read(revolut, CsvImport.Preview(revolut).Guess!, "Revolut (przykład)").Transactions);
+            db.Transactions.AddRange(PdfStatement.Read(PdfText.Lines(Samples.SampleStatements.PkoPdf()), "PKO (przykład)").Transactions);
+            await db.SaveChangesAsync();
+            await Recalculate(db);
+            return Results.Ok(new { added = await db.Transactions.CountAsync() });
+        });
+
+        // Przykładowe pliki wyciągów do pobrania (żeby zobaczyć, jak wygląda obsługiwany format).
+        api.MapGet("/samples/{name}", (string name) => name switch
+        {
+            "mbank.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(Samples.SampleStatements.MBankCsv()), "text/csv", "mbank-przyklad.csv"),
+            "revolut.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(Samples.SampleStatements.RevolutCsv()), "text/csv", "revolut-przyklad.csv"),
+            "pko.pdf" => Results.File(Samples.SampleStatements.PkoPdf(), "application/pdf", "pko-przyklad.pdf"),
+            _ => Results.NotFound(),
+        });
+
         api.MapGet("/months", async (Db db) => Budget.Trend(await db.AllAsync()));
 
         api.MapGet("/months/{year:int}/{month:int}", async (int year, int month, Db db) =>

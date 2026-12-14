@@ -52,7 +52,7 @@ public class ApiTests : IDisposable
         var view = await http.GetFromJsonAsync<MonthView>("/api/months/2026/11");
         Assert.Equal(8750m, view!.Summary.Income);   // pensja + zwrot, bez przelewu własnego
         Assert.Contains(view.Insights, i => i.Kind == "growth" && i.CategoryId == "restaurants");
-        Assert.Contains(view.Subscriptions, s => s.Name.Contains("NETFLIX"));
+        Assert.Contains(view.Subscriptions, s => s.Name.Contains("Netflix"));
     }
 
     [Fact]
@@ -113,5 +113,15 @@ public class ApiTests : IDisposable
         await http.DeleteAsync("/api/accounts/PKO");
         var accounts = await http.GetFromJsonAsync<List<AccountInfo>>("/api/accounts");
         Assert.Equal(["mBank", "Revolut"], accounts!.Select(a => a.Account));
+    }
+
+    [Fact]
+    public async Task Demo_data_loads_only_into_empty_database()
+    {
+        (await http.PostAsync("/api/demo", null)).EnsureSuccessStatusCode();
+        Assert.Equal(3, (await http.GetFromJsonAsync<List<AccountInfo>>("/api/accounts"))!.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("/api/demo", null)).StatusCode);
+        var pdf = await http.GetByteArrayAsync("/api/samples/pko.pdf");
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
     }
 }

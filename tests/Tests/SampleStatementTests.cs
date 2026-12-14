@@ -47,16 +47,18 @@ public class SampleStatementTests
     {
         var all = ImportAll();
         var subs = Insights.Subscriptions(all).Select(s => s.Name).ToList();
-        Assert.Contains(subs, s => s.Contains("NETFLIX"));
-        Assert.Contains(subs, s => s.Contains("SPOTIFY"));
-        Assert.Contains(subs, s => s.Contains("MULTISPORT"));
-        Assert.DoesNotContain(subs, s => s.Contains("ZABKA"));
+        Assert.Contains(subs, s => s.Contains("Netflix"));
+        Assert.Contains(subs, s => s.Contains("Spotify"));
+        Assert.Contains(subs, s => s.Contains("Multisport"));
+        Assert.DoesNotContain(subs, s => s.Contains("Zabka"));
 
         var tips = Insights.For(all, 2026, 11);
-        Assert.Contains(tips, i => i.Kind == "small" && i.Title.Contains("ZABKA"));
+        Assert.Contains(tips, i => i.Kind == "small" && i.Title.StartsWith("Zabka Warszawa:"));
         Assert.Contains(tips, i => i.Kind == "growth" && i.CategoryId == "restaurants");
         Assert.DoesNotContain(tips, i => i.CategoryId == "groceries" && i.Kind == "growth");   // wydatki konieczne pomijamy
         Assert.All(tips, i => Assert.True(i.YearlySaving > 0));
+        var subTip = Assert.Single(tips, i => i.Kind == "subscriptions");
+        Assert.DoesNotContain("Wspolnota", subTip.Detail);   // czynsz to wydatek konieczny – nie podpowiadamy rezygnacji
     }
 
     [Fact]

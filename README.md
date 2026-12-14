@@ -1,0 +1,104 @@
+# 💰 Budget Insights
+
+[![CI](https://github.com/PawelOsinskii/budget-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/PawelOsinskii/budget-insights/actions/workflows/ci.yml)
+[![E2E report](https://img.shields.io/badge/Playwright-test%20report-2EAD33?logo=playwright&logoColor=white)](https://pawelosinskii.github.io/budget-insights/)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
+**Where does my money go?** A local-first personal budget app: drop in bank statements (PDF or CSV, from any bank),
+get monthly charts by category, see whether you're saving, and get concrete, numbers-backed tips on what to cut.
+
+> 🇵🇱 Aplikacja do domowego budżetu: wgrywasz wyciągi z banków (PDF lub CSV – PKO BP, Pekao, mBank, Millennium, Erste, Revolut i inne),
+> a ona pokazuje wydatki według kategorii, bilans miesiąca i podpowiada, gdzie da się zaoszczędzić. Działa tylko na Twoim komputerze.
+
+<p>
+  <img src="docs/screenshots/overview.png" width="64%" alt="Monthly overview: tiles, savings tips, category bars and trend chart" />
+  <img src="docs/screenshots/phone-dark.png" width="30%" alt="Phone, dark mode" />
+</p>
+
+## Why
+
+I wanted to know where my money actually goes each month – across several bank accounts – without uploading
+my statements to someone else's cloud. Bank apps show transactions; they don't tell you that you went to Żabka
+23 times last month, or that restaurants are up 60% versus your average. So this app does exactly that,
+**on your own computer**: your statements and the database never leave your machine and never go to the repository.
+
+## Features
+
+- **Import from any bank** – PDF monthly statements and CSV history exports. The app detects the format by content,
+  finds the header row and the columns by name (Polish and English), understands `1 234,56`, `1.234,56 PLN`, `-1234.56`,
+  separate debit/credit columns and Windows-1250 files. Unknown CSV layout? Point at the columns once.
+- **Never counts twice** – re-uploading the same statement adds nothing; transfers between your own accounts
+  (same amount, opposite sign, another account, within 3 days) are excluded from income and expenses.
+- **Automatic categories** – built-in rules for popular Polish merchants (Biedronka, Żabka, Orlen, Bolt, Netflix, Multisport…)
+  plus your own rules. Change one transaction's category and the app offers a rule for all similar ones.
+- **Monthly overview** – income, expenses, balance and savings rate; spending by category; day-by-day spending;
+  running balance; income vs. expenses across months (each chart has hover details and a data table).
+- **💡 Where to save** – computed from your data, with a yearly figure for each tip:
+  - categories that grew against your 3-month average (essentials like groceries and rent are left out),
+  - small purchases repeated often (e.g. 9 coffees / snacks at the same place),
+  - recurring payments detected automatically (3+ consecutive months, amount within ±10%) – with a yearly total.
+- **"What if" simulator** – cut a category by X% and see what it means per year.
+- **Try it without your data** – one click loads statements of a fictional person.
+
+| Transactions | Import | Dark mode |
+|---|---|---|
+| <img src="docs/screenshots/phone-ops.png" width="260" alt="Transactions with category change" /> | <img src="docs/screenshots/phone-import.png" width="260" alt="Import screen" /> | <img src="docs/screenshots/overview-dark.png" width="360" alt="Overview in dark mode" /> |
+
+## Testing – the part I care about most
+
+I work in QA, so this project is built test-first and every layer is covered:
+
+| Layer | Tool | What is tested |
+|---|---|---|
+| Domain rules | xUnit | categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers, monthly sums, subscriptions, tips, savings simulation |
+| **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional person with known totals; tests import them end to end and assert exact sums, categories and tips |
+| API | xUnit + WebApplicationFactory | import (PDF/CSV/mapping), duplicates, validation errors, rules, account deletion – each test on its own SQLite file |
+| UI end to end | **Playwright** | uploads the generated PDF/CSV files through the real UI, checks the overview, the tips, the simulator, rule creation and filtering – on **desktop and phone** viewports |
+| CI | GitHub Actions | every push runs all of the above; the Playwright HTML report is published to [GitHub Pages](https://pawelosinskii.github.io/budget-insights/) |
+
+The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.
+A few real bugs these tests caught while building: `Pizzeria` not matching the `pizza` rule, and a number in a PDF
+description (`STACJA 77`) merging with the amount column (`77 200,00`).
+
+## Stack
+
+| | |
+|---|---|
+| Backend | .NET 10, ASP.NET Core minimal API, EF Core + SQLite (migrations) |
+| PDF | [PdfPig](https://github.com/UglyToad/PdfPig) – text extraction and test PDF generation |
+| Frontend | React 19 + TypeScript + Vite; charts drawn by hand in SVG (no chart library), light & dark mode |
+| Tests | xUnit, WebApplicationFactory, Playwright |
+
+```
+src/Domain     – pure C#: categories & rules, CSV/PDF parsing, monthly analysis, insights
+src/Api        – minimal API, SQLite, PDF text extraction
+tools/Samples  – generator of fictional bank statements (PDF/CSV) used by tests and the demo
+web            – React UI
+tests/Tests    – unit + API tests
+e2e            – Playwright tests (desktop + phone)
+```
+
+## Run it locally
+
+Requirements: .NET SDK 10, Node.js 22.
+
+```powershell
+.\start.cmd          # builds the UI if needed and opens http://localhost:5080
+```
+
+Your data is stored in `%LOCALAPPDATA%\BudgetInsights\budget.db` (outside the repo). The app listens only on `localhost`
+and makes no network calls.
+
+```powershell
+dotnet test                       # unit + API tests
+cd e2e; npm ci; npx playwright test   # E2E (uses installed Edge locally, Chromium in CI)
+```
+
+## About
+
+Designed and tested by [Paweł Osiński](https://github.com/PawelOsinskii), QA engineer. Built with AI-assisted development
+([Claude Code](https://claude.com/claude-code)) – I own the product decisions, the review and the quality.
+
+MIT License.

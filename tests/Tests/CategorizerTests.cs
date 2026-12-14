@@ -50,4 +50,11 @@ public class CategorizerTests
     [Fact]
     public void Suggested_phrase_is_merchant_without_numbers() =>
         Assert.Equal("zabka warszawa", Categorizer.SuggestPhrase(Tx("ŻABKA Z1234 WARSZAWA")));
+
+    [Theory]
+    [InlineData("ZABKA Z8237 WARSZAWA PLATNOSC KARTA", "Zabka Warszawa")]
+    [InlineData("NETFLIX.COM PLATNOSC KARTA NETFLIX.COM", "Netflix.com")]
+    [InlineData("Pizzeria Napoli", "Pizzeria Napoli")]
+    public void Display_name_drops_card_noise_and_numbers(string text, string expected) =>
+        Assert.Equal(expected, Insights.Display(new Transaction { Description = text }));
 }

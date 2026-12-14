@@ -56,9 +56,17 @@ public static class Insights
         return best;
     }
 
-    static string Display(Transaction t)
+    static readonly HashSet<string> Noise = ["platnosc", "płatność", "karta", "karty", "kartą", "przelew", "zakup", "transakcja", "blik", "card", "payment", "sp", "z", "o", "o.o.", "sa", "s.a."];
+
+    /// <summary>Czytelna nazwa: słowa bez cyfr i bez szumu („ZABKA Z8237 WARSZAWA PLATNOSC KARTA” → „Zabka Warszawa”).</summary>
+    public static string Display(Transaction t)
     {
-        var s = (t.Counterparty.Length > 0 ? t.Counterparty : t.Description).Trim();
+        var src = t.Counterparty.Trim().Length > 0 ? t.Counterparty : t.Description;
+        var words = src.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !w.Any(char.IsDigit) && !Noise.Contains(w.ToLowerInvariant().Trim('.', ',')))
+            .DistinctBy(w => w.ToLowerInvariant()).Take(3).Select(w => w.Length > 3 && w.All(c => !char.IsLower(c)) ? char.ToUpper(w[0]) + w[1..].ToLowerInvariant() : w);
+        var s = string.Join(' ', words);
+        if (s.Length == 0) s = src.Trim();
         return s.Length > 40 ? s[..40] : s;
     }
 
@@ -92,9 +100,10 @@ public static class Insights
             }
 
         // 3. Subskrypcje
-        var subs = Subscriptions(all).Where(s => s.LastPayment >= new DateOnly(year, month, 1).AddMonths(-1)).ToList();
+        // (czynsz, prąd i inne wydatki konieczne zostają w tabeli stałych płatności, ale nie w podpowiedzi)
+        var subs = Subscriptions(all).Where(s => s.LastPayment >= new DateOnly(year, month, 1).AddMonths(-1) && !Categories.Get(s.CategoryId).Essential).ToList();
         if (subs.Count > 0)
-            list.Add(new Insight("subscriptions", $"🔁 {subs.Count} stałych płatności: {Money(subs.Sum(s => s.MonthlyAmount))} miesięcznie",
+            list.Add(new Insight("subscriptions", $"🔁 {subs.Count} stałych płatności, z których można zrezygnować: {Money(subs.Sum(s => s.MonthlyAmount))} miesięcznie",
                 $"To {Money(subs.Sum(s => s.YearlyAmount))} rocznie. Sprawdź, z których naprawdę korzystasz: {string.Join(", ", subs.Take(5).Select(s => s.Name))}.",
                 Math.Round(subs.Min(s => s.YearlyAmount), 0)));
 

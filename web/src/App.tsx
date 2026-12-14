@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import { monthName } from './format'
+import { ImportView, Rules } from './ImportView'
+import { Overview } from './Overview'
+import { Transactions } from './Transactions'
+import type { Category, MonthTrend } from './types'
+
+type Tab = 'overview' | 'transactions' | 'import' | 'rules'
+const TABS: [Tab, string][] = [['overview', '📊 Przegląd'], ['transactions', '🧾 Operacje'], ['import', '📥 Import'], ['rules', '🏷️ Reguły']]
+
+export default function App() {
+  const [months, setMonths] = useState<MonthTrend[] | null>(null)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [sel, setSel] = useState<{ y: number; m: number } | null>(null)
+  const [tab, setTab] = useState<Tab>('overview')
+  const [category, setCategory] = useState('')
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => { api.categories().then(setCategories) }, [])
+  useEffect(() => {
+    api.months().then(list => {
+      setMonths(list)
+      if (list.length === 0) { setTab('import'); setSel(null) }
+      else setSel(s => s && list.some(x => x.year === s.y && x.month === s.m) ? s : { y: list[list.length - 1].year, m: list[list.length - 1].month })
+    })
+  }, [version])
+
+  const idx = months && sel ? months.findIndex(x => x.year === sel.y && x.month === sel.m) : -1
+  const go = (d: number) => { if (months && months[idx + d]) setSel({ y: months[idx + d].year, m: months[idx + d].month }) }
+
+  return (
+    <div className="app">
+      <header>
+        <h1>💰 Budżet</h1>
+        {sel && months && <div className="month-nav">
+          <button aria-label="Poprzedni miesiąc" disabled={idx <= 0} onClick={() => go(-1)}>‹</button>
+          <b>{monthName(sel.y, sel.m)}</b>
+          <button aria-label="Następny miesiąc" disabled={idx >= months.length - 1} onClick={() => go(1)}>›</button>
+        </div>}
+      </header>
+      <nav className="tabs">{TABS.map(([t, label]) =>
+        <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{label}</button>)}</nav>
+      <main>
+        {tab === 'overview' && (sel ? <Overview key={version} year={sel.y} month={sel.m} onPickMonth={(y, m) => setSel({ y, m })}
+          onCategory={c => { setCategory(c); setTab('transactions') }} /> : <p className="muted">Najpierw wczytaj wyciąg w zakładce Import.</p>)}
+        {tab === 'transactions' && sel && <Transactions year={sel.y} month={sel.m} categories={categories} category={category} setCategory={setCategory} />}
+        {tab === 'import' && <ImportView onDone={() => setVersion(v => v + 1)} />}
+        {tab === 'rules' && <Rules categories={categories} />}
+      </main>
+      <footer>Dane zostają na tym komputerze · <a href="https://github.com/PawelOsinskii/budget-insights">kod na GitHubie</a></footer>
+    </div>
+  )
+}

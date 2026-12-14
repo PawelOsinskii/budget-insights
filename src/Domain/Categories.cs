@@ -43,7 +43,7 @@ public static class Categories
         .. Rules("fun", "kino", "cinema city", "multikino", "helios", "teatr", "ebilet", "eventim", "bilety", "kupbilet", "bowling", "escape"),
         .. Rules("transport", "uber", "bolt", "free now", "jakdojade", "ztm", "pkp", "intercity", "koleje", "mpk", "flixbus"),
         .. Rules("fuel", "orlen", "bp ", "shell", "circle k", "moya", "amic", "autostrada", "parking", "myjnia"),
-        .. Rules("home", "czynsz", "pge", "tauron", "enea", "energa", "innogy", "veolia", "pgnig", "wodociagi", "orange", "play", "plus", "t-mobile", "upc", "vectra", "netia", "ikea", "castorama", "leroy merlin", "obi"),
+        .. Rules("home", "czynsz", "wspolnota mieszkaniowa", "pge", "tauron", "enea", "energa", "innogy", "veolia", "pgnig", "wodociagi", "orange", "play", "plus", "t-mobile", "upc", "vectra", "netia", "ikea", "castorama", "leroy merlin", "obi"),
         .. Rules("subscriptions", "netflix", "spotify", "youtube premium", "hbo", "max.com", "disney", "canal+", "apple.com", "google one", "icloud", "chatgpt", "openai", "claude.ai", "anthropic", "xbox", "playstation", "amazon prime"),
         .. Rules("health", "apteka", "rossmann", "hebe", "lux med", "luxmed", "medicover", "enel-med", "dentyst", "fryzjer", "barber"),
         .. Rules("shopping", "allegro", "zalando", "amazon", "temu", "aliexpress", "shein", "reserved", "h&m", "zara", "cropp", "sinsay", "media expert", "rtv euro agd", "x-kom", "empik", "smyk"),

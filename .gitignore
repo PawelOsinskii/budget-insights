@@ -12,3 +12,4 @@ dane-prywatne/
 *.db-wal
 test-results/
 playwright-report/
+src/Api/wwwroot/
