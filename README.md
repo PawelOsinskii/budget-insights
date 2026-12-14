@@ -6,11 +6,16 @@
 ![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Where does my money go?** A local-first personal budget app: drop in bank statements (PDF or CSV, from any bank),
-get monthly charts by category, see whether you're saving, and get concrete, numbers-backed tips on what to cut.
+**Where does my money go – and how much will we have in two years?** A local-first home budget app for one person or a whole family:
+drop in bank statements (PDF or CSV, from any bank and several accounts), and it builds monthly charts by category, never counts
+a transaction or a transfer between your own accounts twice, asks smart questions about cash and recurring payments,
+finds unusual months, suggests what to cut and forecasts your savings – including the month your car loan ends.
 
-> 🇵🇱 Aplikacja do domowego budżetu: wgrywasz wyciągi z banków (PDF lub CSV – PKO BP, Pekao, mBank, Millennium, Erste, Revolut i inne),
-> a ona pokazuje wydatki według kategorii, bilans miesiąca i podpowiada, gdzie da się zaoszczędzić. Działa tylko na Twoim komputerze.
+> 🇵🇱 **Budżet domowy dla osoby albo całej rodziny.** Wgrywasz wyciągi z banków (PDF lub CSV – PKO BP, Pekao, mBank, Millennium,
+> Erste, Revolut i inne), a aplikacja pokazuje wydatki według kategorii, bilans miesiąca, nietypowe miesiące, kto na co wydaje,
+> podpowiada, gdzie oszczędzić, i prognozuje oszczędności (z końcami rat i celem). Pyta o wypłaty gotówki i regularne przelewy,
+> nieznane firmy rozpoznaje z pomocą Claude (same nazwy, bez kwot). Działa tylko na Twoim komputerze.
+> **Instrukcja po polsku: [docs/instrukcja.md](docs/instrukcja.md).**
 
 <p>
   <img src="docs/screenshots/overview.png" width="64%" alt="Monthly overview: tiles, savings tips, category bars and trend chart" />
@@ -110,7 +115,8 @@ Requirements: .NET SDK 10, Node.js 22.
 ```
 
 Your data is stored in `%LOCALAPPDATA%\BudgetInsights\budget.db` (outside the repo). The app listens only on `localhost`
-and makes no network calls.
+and makes no network calls. Statement files (`*.pdf`, `*.csv`, `*.xlsx`) and `dane-prywatne/` are git-ignored – only the
+fictional samples in `samples/` are committed. Step-by-step guide (Polish): [docs/instrukcja.md](docs/instrukcja.md).
 
 ```powershell
 dotnet test                       # unit + API tests

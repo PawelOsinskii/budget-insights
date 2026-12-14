@@ -13,3 +13,9 @@ dane-prywatne/
 test-results/
 playwright-report/
 src/Api/wwwroot/
+# Wyciągi (PDF/CSV/XLSX) poza wymyślonymi przykładami – też nigdy do repozytorium
+*.pdf
+*.csv
+*.xlsx
+!samples/*.pdf
+!samples/*.csv
