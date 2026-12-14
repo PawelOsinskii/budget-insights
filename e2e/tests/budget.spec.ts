@@ -164,6 +164,37 @@ test('statystyki: lipcowe wakacje jako nietypowy miesiąc, mapa cieplna, osoby i
   await expect(page.locator('.month-nav b')).toHaveText(/lipiec 2026/i)
 })
 
+test('prognoza oszczędności: koniec kredytu podnosi tempo, cel, nowa rata, jednorazowe wakacje', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Statystyki/ }).click()
+  const card = page.locator('.card.forecast')
+  await expect(card).toContainText('Typowo odkładacie')
+  await expect(card.locator('svg[aria-label="Oszczędności narastająco – prognoza"]')).toBeVisible()
+
+  await card.getByLabel('Tempo z ostatnich').selectOption('12')
+  await expect(card.locator('li', { hasText: 'Booking' })).toContainText('3200')   // lipcowe wakacje pominięte w tempie
+
+  await card.getByLabel(/Ostatnia rata – Santander/).fill('2027-08')
+  await expect(card.locator('.rows li', { hasText: 'koniec: Santander Consumer Bank' })).toContainText('+1150')
+  await expect(card.locator('.rows li', { hasText: 'koniec: Santander' })).toContainText('od września 2027')
+
+  await card.getByLabel('Cel').fill('80000')
+  await card.getByLabel('Cel').press('Enter')
+  await expect(card.locator('.result')).toContainText('Cel 80 000 zł')
+
+  await card.getByPlaceholder('np. rata za laptop').fill('Rata za laptop')
+  await card.getByLabel('Kwota miesięczna').fill('250')
+  await card.getByLabel('Od', { exact: true }).fill('2027-02')
+  await card.getByRole('button', { name: '+ Dodaj ratę' }).click()
+  await expect(card.locator('.rows li', { hasText: 'początek: Rata za laptop' })).toContainText('-250')
+
+  await page.reload()
+  await page.getByRole('button', { name: /Statystyki/ }).click()
+  await expect(page.locator('.card.forecast').getByLabel(/Ostatnia rata – Santander/)).toHaveValue('2027-08')
+  await page.locator('.card.forecast .rows li', { hasText: 'Rata za laptop' }).getByRole('button', { name: 'Usuń' }).click()
+  await expect(page.locator('.card.forecast')).not.toContainText('Rata za laptop')
+})
+
 test('rozpoznaj z Claude: polecenie bez kwot, wklejona odpowiedź, podgląd z poprawką, reguły', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')

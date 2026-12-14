@@ -102,6 +102,7 @@ public class SampleFamily(DateOnly lastMonth, int months)
             Add(Millennium, Any(), -Money(30, 120), "ROSSMANN 455", "ZAKUPY");
             Add(Millennium, Any(), -Money(60, 250), "SMYK SKLEP", "ZAKUPY DLA DZIECI");
             Add(Millennium, Day(20), -29.99m, "HBO MAX", "SUBSKRYPCJA");
+            Add(Millennium, Day(10), -1150m, "SANTANDER CONSUMER BANK", "RATA KREDYTU SAMOCHODOWEGO");
             Add(Millennium, Any(), -Money(80, 300), "ZALANDO SE", "ZAKUPY ONLINE");
         }
         return list.OrderBy(t => t.Date).ThenBy(t => t.Account).ToList();

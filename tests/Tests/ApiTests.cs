@@ -373,4 +373,57 @@ public class ApiTests : IDisposable
         Assert.Contains("Wklej odpowiedź", await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(["piekarnia jozefa"], " "))).Content.ReadAsStringAsync());
         Assert.Contains("Nieznana kategoria", await (await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput([new("piekarnia jozefa", "income")]))).Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task Forecast_pace_skips_holiday_loan_end_raises_pace_and_goal_is_found()
+    {
+        await ImportFamily();
+        var f = (await http.GetFromJsonAsync<ForecastResponse>("/api/forecast"))!;
+        Assert.Equal(new ForecastSettingsDto(6, 2, null), f.Settings);
+        Assert.Equal(24, f.Result.Points.Count);
+        Assert.True(f.Result.Pace.Monthly > 0);
+        var loan = Assert.Single(f.Fixed, x => x.Name.Contains("Santander", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal((1150m, "loans", false), (loan.Monthly, loan.CategoryId, loan.Manual));
+
+        // Okno 12 miesięcy obejmuje lipcowe wakacje: rezerwacja jest jednorazowa i nie psuje tempa
+        f = (await (await http.PutAsJsonAsync("/api/forecast/settings", new ForecastSettingsDto(12, 2, 50_000))).Content.ReadFromJsonAsync<ForecastResponse>())!;
+        Assert.Contains(f.Result.Pace.OneOffs, o => o.CategoryId == "travel" && !o.Included);
+        Assert.True(f.Result.Pace.Average < f.Result.Pace.Monthly);
+        Assert.NotNull(f.Result.GoalBase);
+
+        var before = f.Result.BaseTotal;
+        f = (await (await http.PutAsJsonAsync("/api/forecast/fixed", new FixedEndInput(loan.Key, new DateOnly(2027, 6, 1)))).Content.ReadFromJsonAsync<ForecastResponse>())!;
+        var step = Assert.Single(f.Result.Steps);
+        Assert.Equal((new DateOnly(2027, 7, 1), 1150m), (step.Month, step.Change));
+        Assert.Equal(before + 17 * 1150m, f.Result.BaseTotal);   // 07.2027–11.2028 bez raty
+        Assert.Equal(new DateOnly(2027, 6, 1), f.Fixed.Single(x => x.Key == loan.Key).End);
+
+        // Ręczna rata obniża tempo, usunięcie przywraca
+        f = (await (await http.PostAsJsonAsync("/api/forecast/fixed", new ManualFixedInput("Rata za laptop", 300, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 1)))).Content.ReadFromJsonAsync<ForecastResponse>())!;
+        Assert.Equal(before + 17 * 1150m - 12 * 300m, f.Result.BaseTotal);
+        var manual = f.Fixed.Single(x => x.Manual);
+        f = (await (await http.DeleteAsync($"/api/forecast/fixed?key={manual.Key}")).Content.ReadFromJsonAsync<ForecastResponse>())!;
+        Assert.DoesNotContain(f.Fixed, x => x.Manual);
+
+        // Plan oszczędzania podnosi drugą linię
+        var plan = (await http.GetFromJsonAsync<PlanResponse>("/api/plan"))!;
+        await http.PostAsJsonAsync("/api/plan", new PlanInput(plan.Items[0].Key));
+        f = (await http.GetFromJsonAsync<ForecastResponse>("/api/forecast"))!;
+        Assert.Equal(f.Result.BaseTotal + 24 * f.Result.PlanMonthly, f.Result.PlanTotal);
+        Assert.True(f.Result.PlanMonthly > 0);
+    }
+
+    [Fact]
+    public async Task Forecast_input_is_validated()
+    {
+        await ImportFamily();
+        async Task<string> Err(HttpResponseMessage r) { Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode); return await r.Content.ReadAsStringAsync(); }
+        Assert.Contains("3, 6 albo 12", await Err(await http.PutAsJsonAsync("/api/forecast/settings", new ForecastSettingsDto(4, 2, null))));
+        Assert.Contains("1, 2, 3 albo 5", await Err(await http.PutAsJsonAsync("/api/forecast/settings", new ForecastSettingsDto(6, 10, null))));
+        Assert.Contains("Cel musi", await Err(await http.PutAsJsonAsync("/api/forecast/settings", new ForecastSettingsDto(6, 2, -5))));
+        Assert.Contains("Nie ma takiej", await Err(await http.PutAsJsonAsync("/api/forecast/fixed", new FixedEndInput("fix:nic", new DateOnly(2027, 1, 1)))));
+        Assert.Contains("Ostatnia rata nie może", await Err(await http.PutAsJsonAsync("/api/forecast/fixed", new FixedEndInput(
+            (await http.GetFromJsonAsync<ForecastResponse>("/api/forecast"))!.Fixed.First(x => x.Name.Contains("Santander", StringComparison.OrdinalIgnoreCase)).Key, new DateOnly(2025, 1, 1)))));
+        Assert.Contains("Podaj, od kiedy", await Err(await http.PostAsJsonAsync("/api/forecast/fixed", new ManualFixedInput("Rata", 100, null, null))));
+    }
 }

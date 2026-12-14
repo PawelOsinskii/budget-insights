@@ -185,3 +185,27 @@ select.person { font-weight: 600; }
 .claude .preview li.off { opacity: 0.55; }
 .claude .preview select { max-width: 16rem; }
 .conf { font-weight: 600; } .conf.high { color: var(--good); } .conf.low { color: var(--bad); } .conf.medium { color: var(--muted); }
+
+/* Prognoza oszczędności */
+.chart .line.s2 { stroke: var(--series-2); }
+.chart .dot.s2 { fill: var(--series-2); stroke: var(--surface); stroke-width: 2; }
+.chart .goal-line { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.6; }
+.sw.goal { background: none !important; border-top: 2px dashed var(--text); height: 0 !important; opacity: 0.6; }
+.forecast .controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; margin: 0.4rem 0 0.8rem; }
+.forecast .controls label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.forecast .controls input { width: 9rem; }
+.forecast .result { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem; margin: 0.6rem 0; }
+.forecast .result div { background: var(--track); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.forecast .result b { display: block; font-size: 1.25rem; }
+.forecast h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+.forecast ul.rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
+.forecast ul.rows li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; }
+.forecast ul.rows li .end { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; }
+.forecast ul.rows input[type=month] { width: 10rem; }
+.forecast .add { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-top: 0.6rem; }
+.forecast .add input { width: 9rem; }
+.forecast .add input[name=name] { width: 13rem; }
+.forecast details { margin-top: 0.8rem; }
+.forecast table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.forecast td, .forecast th { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); text-align: right; }
+.forecast td:first-child, .forecast th:first-child { text-align: left; }

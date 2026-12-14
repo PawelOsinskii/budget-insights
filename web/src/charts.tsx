@@ -152,3 +152,60 @@ export function TrendBars({ data, active, onPick }: {
     </div>
   )
 }
+
+/** Prognoza oszczędności narastająco: „tak jak teraz” i „z planem”, cel jako linia przerywana, zmiany rat jako kropki. */
+export function SavingsLine({ data, goal, steps, label }: {
+  data: { key: string; label: string; base: number; plan: number }[]
+  goal: number | null
+  steps: { key: string; text: string }[]
+  label: string
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const [hover, setHover] = useState<number | null>(null)
+  const twoLines = data.some(d => d.plan !== d.base)
+  const values = data.flatMap(d => [d.base, d.plan])
+  const axis = ticks(Math.min(0, ...values), Math.max(0, ...values, goal ?? 0))
+  const lo = axis[0], hi = axis[axis.length - 1]
+  const plotW = width - PAD.l - PAD.r, plotH = H - PAD.t - PAD.b
+  const x = (i: number) => PAD.l + (data.length <= 1 ? plotW / 2 : (i / (data.length - 1)) * plotW)
+  const y = (v: number) => PAD.t + plotH - ((v - lo) / Math.max(1, hi - lo)) * plotH
+  const path = (f: (d: typeof data[number]) => number) => data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(f(d)).toFixed(1)}`).join(' ')
+  const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(plotW / 60))))
+  const stepAt = new Map(steps.map(s => [data.findIndex(d => d.key === s.key), s.text]))
+  const h = hover !== null ? data[hover] : null
+  return (
+    <div className="chart" ref={ref} onMouseLeave={() => setHover(null)}
+      onMouseMove={e => {
+        const rel = (e.nativeEvent.offsetX - PAD.l) / plotW
+        setHover(Math.max(0, Math.min(data.length - 1, Math.round(rel * (data.length - 1)))))
+      }}>
+      <div className="legend">
+        <span><i className="sw s1" />Tak jak teraz</span>
+        {twoLines && <span><i className="sw s2" />Z planem oszczędzania</span>}
+        {goal !== null && <span><i className="sw goal" />Cel</span>}
+      </div>
+      <svg width={width} height={H} role="img" aria-label={label}>
+        {axis.map(v => <g key={v}>
+          <line x1={PAD.l} x2={width - PAD.r} y1={y(v)} y2={y(v)} className={v === 0 ? 'baseline' : 'grid'} />
+          <text x={PAD.l - 6} y={y(v) + 4} textAnchor="end" className="axis">{short(v)}</text>
+        </g>)}
+        {goal !== null && <line x1={PAD.l} x2={width - PAD.r} y1={y(goal)} y2={y(goal)} className="goal-line" />}
+        {twoLines && <path d={path(d => d.plan)} className="line s2" />}
+        <path d={path(d => d.base)} className="line s1" />
+        {[...stepAt.keys()].filter(i => i >= 0).map(i => <circle key={i} cx={x(i)} cy={y(data[i].base)} r={4.5} className="dot s1" />)}
+        {data.map((d, i) => i % every === 0 &&
+          <text key={d.key} x={x(i)} y={H - 8} textAnchor="middle" className="axis">{d.label}</text>)}
+        {h && hover !== null && <>
+          <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + plotH} className="crosshair" />
+          {twoLines && <circle cx={x(hover)} cy={y(h.plan)} r={5} className="dot s2" />}
+          <circle cx={x(hover)} cy={y(h.base)} r={5} className="dot s1" />
+        </>}
+      </svg>
+      {h && hover !== null && <div className="tooltip" style={{ left: x(hover), top: y(h.base) }}>
+        <b>{h.label}</b><br />Tak jak teraz: {money(h.base)}
+        {twoLines && <><br />Z planem: {money(h.plan)}</>}
+        {stepAt.get(hover) && <><br /><small>{stepAt.get(hover)}</small></>}
+      </div>}
+    </div>
+  )
+}

@@ -8,7 +8,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart, Stats, Plan, MerchantInfo, ParseResponse } from './types'
+import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart, Stats, Plan, Forecast, MerchantInfo, ParseResponse } from './types'
 
 /** Wybrana osoba (null = cała rodzina) – dokładana do zapytań o przegląd i operacje. */
 let person: string | null = null
@@ -30,6 +30,12 @@ export const api = {
   plan: () => call<Plan>(scoped('/api/plan')),
   choose: (key: string) => call<Plan>(scoped('/api/plan'), json('POST', { key })),
   unchoose: (key: string) => call<Plan>(scoped('/api/plan?key=' + encodeURIComponent(key)), { method: 'DELETE' }),
+  forecast: () => call<Forecast>(scoped('/api/forecast')),
+  forecastSettings: (s: Forecast['settings']) => call<Forecast>(scoped('/api/forecast/settings'), json('PUT', s)),
+  forecastOneOff: (transactionId: string, included: boolean) => call<Forecast>(scoped('/api/forecast/oneoff'), json('PUT', { transactionId, included })),
+  fixedEnd: (key: string, end: string | null) => call<Forecast>(scoped('/api/forecast/fixed'), json('PUT', { key, end })),
+  addFixed: (f: { name: string; monthly: number; start: string | null; end: string | null }) => call<Forecast>(scoped('/api/forecast/fixed'), json('POST', f)),
+  removeFixed: (key: string) => call<Forecast>(scoped('/api/forecast/fixed?key=' + encodeURIComponent(key)), { method: 'DELETE' }),
   unknownMerchants: () => call<MerchantInfo[]>(scoped('/api/claude/merchants')),
   claudePrompt: (phrases: string[]) => call<{ prompt: string }>(scoped('/api/claude/prompt'), json('POST', { phrases })),
   claudeParse: (phrases: string[], answer: string) => call<ParseResponse>(scoped('/api/claude/parse'), json('POST', { phrases, answer })),

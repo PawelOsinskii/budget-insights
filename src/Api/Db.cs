@@ -30,6 +30,33 @@ public class PlanRow
     public DateOnly Added { get; set; }
 }
 
+/// <summary>Ustawienia prognozy oszczędności (jeden wiersz, Id = 1).</summary>
+public class ForecastSettingsRow
+{
+    public int Id { get; set; } = 1;
+    public int WindowMonths { get; set; } = 6;
+    public int Years { get; set; } = 2;
+    public decimal? Goal { get; set; }
+}
+
+/// <summary>Jednorazowy wydatek, który użytkownik mimo wszystko wlicza do tempa oszczędzania.</summary>
+public class IncludedOneOffRow
+{
+    public Guid TransactionId { get; set; }
+}
+
+/// <summary>Stała płatność w prognozie: data ostatniej raty wykrytej płatności albo płatność dopisana ręcznie.</summary>
+public class FixedRow
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string CategoryId { get; set; } = "";
+    public decimal Monthly { get; set; }
+    public DateOnly? Start { get; set; }
+    public DateOnly? End { get; set; }
+    public bool Manual { get; set; }
+}
+
 /// <summary>Pytanie z „Do wyjaśnienia”, na które odpowiedziano „Zostaw tak”.</summary>
 public class DismissedRow
 {
@@ -68,6 +95,9 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
     public DbSet<SplitRow> Splits => Set<SplitRow>();
     public DbSet<DismissedRow> Dismissed => Set<DismissedRow>();
     public DbSet<PlanRow> Plan => Set<PlanRow>();
+    public DbSet<ForecastSettingsRow> ForecastSettings => Set<ForecastSettingsRow>();
+    public DbSet<IncludedOneOffRow> IncludedOneOffs => Set<IncludedOneOffRow>();
+    public DbSet<FixedRow> Fixed => Set<FixedRow>();
 
     public async Task<Household?> HouseholdAsync()
     {
@@ -98,6 +128,9 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
         b.Entity<PlanRow>(e => { e.HasKey(x => x.Key); e.Property(x => x.Yearly).HasConversion<double>(); });
         b.Entity<SplitRow>(e => { e.Property(x => x.Amount).HasConversion<double>(); e.HasIndex(x => x.TransactionId); });
         b.Entity<RuleRow>().Property(x => x.Amount).HasConversion<double?>();
+        b.Entity<ForecastSettingsRow>().Property(x => x.Goal).HasConversion<double?>();
+        b.Entity<IncludedOneOffRow>().HasKey(x => x.TransactionId);
+        b.Entity<FixedRow>(e => { e.HasKey(x => x.Key); e.Property(x => x.Monthly).HasConversion<double>(); });
     }
 
     public async Task<List<Transaction>> AllAsync()

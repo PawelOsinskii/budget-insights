@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { money, monthName, monthShort, percent, signed } from './format'
+import { ForecastCard } from './ForecastCard'
 import { Tile } from './Overview'
 import type { Category, Plan, Stats } from './types'
 
@@ -10,6 +11,7 @@ export function StatsView({ categories, onPickMonth, onCategory }: {
 }) {
   const [data, setData] = useState<Stats | null>(null)
   const [error, setError] = useState('')
+  const [planVersion, setPlanVersion] = useState(0)
   useEffect(() => { api.stats().then(setData, e => setError(e.message)) }, [])
   if (error) return <p className="error">{error}</p>
   if (!data) return <p className="muted">Wczytywanie…</p>
@@ -65,7 +67,8 @@ export function StatsView({ categories, onPickMonth, onCategory }: {
         </div>)}</div>
       </section>}
 
-      <SavingsPlanCard />
+      <SavingsPlanCard onChange={() => setPlanVersion(v => v + 1)} />
+      <ForecastCard planVersion={planVersion} />
     </>
   )
 }
@@ -103,7 +106,7 @@ function Heatmap({ data, onCategory }: { data: Stats; onCategory: (id: string) =
 
 const short = (v: number) => v >= 1000 ? `${(v / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} tys.` : Math.round(v).toLocaleString('pl-PL')
 
-function SavingsPlanCard() {
+function SavingsPlanCard({ onChange }: { onChange: () => void }) {
   const [plan, setPlan] = useState<Plan | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { api.plan().then(setPlan) }, [])
@@ -111,7 +114,7 @@ function SavingsPlanCard() {
   const toggle = async (key: string, chosen: boolean) => {
     setBusy(true)
     setPlan(p => p && { ...p, items: p.items.map(i => i.key === key ? { ...i, chosen: !chosen } : i) })
-    try { setPlan(await (chosen ? api.unchoose(key) : api.choose(key))) }
+    try { setPlan(await (chosen ? api.unchoose(key) : api.choose(key))); onChange() }
     catch { api.plan().then(setPlan) }
     finally { setBusy(false) }
   }

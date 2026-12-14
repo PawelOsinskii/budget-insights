@@ -40,4 +40,17 @@ export type Plan = { items: PlanEntry[]; chosenYearly: number; chosenMonthly: nu
 export type MerchantInfo = { phrase: string; name: string; count: number; total: number }
 export type Suggestion = { phrase: string; name: string; categoryId: string; confidence: 'high' | 'medium' | 'low'; note: string; count: number; total: number }
 export type ParseResponse = { suggestions: Suggestion[]; errors: string[] }
+export type FixedPayment = { key: string; name: string; categoryId: string; monthly: number; lastPayment: string | null; start: string | null; end: string | null; manual: boolean }
+export type OneOff = { transactionId: string; date: string; name: string; categoryId: string; amount: number; included: boolean }
+export type Forecast = {
+  settings: { windowMonths: number; years: number; goal: number | null }
+  result: {
+    pace: { windowMonths: number; monthly: number; average: number; average12: number; months: { year: number; month: number; balance: number; adjusted: number }[]; oneOffs: OneOff[] }
+    planMonthly: number
+    points: { month: string; base: number; withPlan: number }[]
+    steps: { month: string; change: number; name: string }[]
+    baseTotal: number; planTotal: number; goal: number | null; goalBase: string | null; goalPlan: string | null
+  }
+  fixed: FixedPayment[]
+}
 export type Rule = { id: number; phrase: string; categoryId: string; amount: number | null }

@@ -26,6 +26,11 @@ public record StatsResponse(StatsView Stats, IReadOnlyList<PersonStats> People);
 public record PlanEntry(string Key, string Title, string Detail, decimal Yearly, string? CategoryId, bool Chosen);
 public record PlanResponse(IReadOnlyList<PlanEntry> Items, decimal ChosenYearly, decimal ChosenMonthly);
 public record PlanInput(string Key);
+public record ForecastSettingsDto(int WindowMonths, int Years, decimal? Goal);
+public record ForecastResponse(ForecastSettingsDto Settings, ForecastResult Result, IReadOnlyList<FixedPayment> Fixed);
+public record OneOffInput(Guid TransactionId, bool Included);
+public record FixedEndInput(string Key, DateOnly? End);
+public record ManualFixedInput(string Name, decimal Monthly, DateOnly? Start, DateOnly? End);
 public record MerchantInfo(string Phrase, string Name, int Count, decimal Total);
 public record PhrasesInput(IReadOnlyList<string> Phrases, string? Answer);
 public record SuggestionDto(string Phrase, string Name, string CategoryId, string Confidence, string Note, int Count, decimal Total);
@@ -286,6 +291,71 @@ public static class Endpoints
             return Results.NoContent();
         });
 
+        // Prognoza oszczędności: tempo z ostatnich miesięcy, końce rat, plan, cel
+        api.MapGet("/forecast", async (Guid? person, Db db, TimeProvider clock) => await ForecastOf(db, person, Today(clock)));
+
+        api.MapPut("/forecast/settings", async (ForecastSettingsDto input, Guid? person, Db db, TimeProvider clock) =>
+        {
+            if (!Forecast.Windows.Contains(input.WindowMonths)) return Results.BadRequest(new { error = "Tempo liczymy z 3, 6 albo 12 miesięcy." });
+            if (!Forecast.Horizons.Contains(input.Years)) return Results.BadRequest(new { error = "Prognoza na 1, 2, 3 albo 5 lat." });
+            if (input.Goal is <= 0 or > 100_000_000) return Results.BadRequest(new { error = "Cel musi być kwotą większą od zera." });
+            var row = await db.ForecastSettings.FindAsync(1);
+            if (row is null) db.ForecastSettings.Add(row = new ForecastSettingsRow());
+            (row.WindowMonths, row.Years, row.Goal) = (input.WindowMonths, input.Years, input.Goal is { } g ? Math.Round(g, 2) : null);
+            await db.SaveChangesAsync();
+            return Results.Ok(await ForecastOf(db, person, Today(clock)));
+        });
+
+        api.MapPut("/forecast/oneoff", async (OneOffInput input, Guid? person, Db db, TimeProvider clock) =>
+        {
+            var row = await db.IncludedOneOffs.FindAsync(input.TransactionId);
+            if (input.Included && row is null) db.IncludedOneOffs.Add(new IncludedOneOffRow { TransactionId = input.TransactionId });
+            if (!input.Included && row is not null) db.IncludedOneOffs.Remove(row);
+            await db.SaveChangesAsync();
+            return Results.Ok(await ForecastOf(db, person, Today(clock)));
+        });
+
+        api.MapPut("/forecast/fixed", async (FixedEndInput input, Guid? person, Db db, TimeProvider clock) =>
+        {
+            var today = Today(clock);
+            var row = await db.Fixed.FindAsync(input.Key);
+            if (row is { Manual: true })
+            {
+                var changed = new FixedPayment(row.Key, row.Name, row.CategoryId, row.Monthly, null, row.Start, input.End, true);
+                if (Forecast.Validate(changed) is { } e) return Results.BadRequest(new { error = e });
+                row.End = input.End;
+            }
+            else
+            {
+                var detected = Forecast.Detected(await Scope(db, person), today).FirstOrDefault(f => f.Key == input.Key);
+                if (detected is null) return Results.BadRequest(new { error = "Nie ma takiej stałej płatności." });
+                if (Forecast.Validate(detected with { End = input.End }) is { } e) return Results.BadRequest(new { error = e });
+                if (input.End is null) { if (row is not null) db.Fixed.Remove(row); }
+                else
+                {
+                    if (row is null) db.Fixed.Add(row = new FixedRow { Key = detected.Key });
+                    (row.Name, row.CategoryId, row.Monthly, row.End) = (detected.Name, detected.CategoryId, detected.Monthly, input.End);
+                }
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(await ForecastOf(db, person, today));
+        });
+
+        api.MapPost("/forecast/fixed", async (ManualFixedInput input, Guid? person, Db db, TimeProvider clock) =>
+        {
+            var p = new FixedPayment($"man:{Guid.NewGuid():N}", (input.Name ?? "").Trim(), "loans", Math.Round(input.Monthly, 2), null, input.Start, input.End, true);
+            if (Forecast.Validate(p) is { } e) return Results.BadRequest(new { error = e });
+            db.Fixed.Add(new FixedRow { Key = p.Key, Name = p.Name, CategoryId = p.CategoryId, Monthly = p.Monthly, Start = p.Start, End = p.End, Manual = true });
+            await db.SaveChangesAsync();
+            return Results.Ok(await ForecastOf(db, person, Today(clock)));
+        });
+
+        api.MapDelete("/forecast/fixed", async (string key, Guid? person, Db db, TimeProvider clock) =>
+        {
+            await db.Fixed.Where(f => f.Key == key).ExecuteDeleteAsync();
+            return Results.Ok(await ForecastOf(db, person, Today(clock)));
+        });
+
         // „Rozpoznaj z Claude”: nieznane firmy → prompt (same nazwy) → odpowiedź → podgląd → reguły
         api.MapGet("/claude/merchants", async (Guid? person, Db db) => await Unknown(db, person));
 
@@ -423,6 +493,23 @@ public static class Endpoints
     {
         var set = phrases.ToHashSet();
         return (await Unknown(db, person)).Where(m => set.Contains(m.Phrase)).ToList();
+    }
+
+    static async Task<ForecastResponse> ForecastOf(Db db, Guid? person, DateOnly today)
+    {
+        var settings = await db.ForecastSettings.AsNoTracking().FirstOrDefaultAsync() ?? new ForecastSettingsRow();
+        var all = await Scope(db, person);
+        var rows = await db.Fixed.AsNoTracking().ToListAsync();
+        var ends = rows.Where(r => !r.Manual).ToDictionary(r => r.Key, r => r.End);
+        var fixedPayments = Forecast.Detected(all, today).Select(f => f with { End = ends.GetValueOrDefault(f.Key) })
+            .Concat(rows.Where(r => r.Manual).OrderBy(r => r.Start).Select(r =>
+                new FixedPayment(r.Key, r.Name, r.CategoryId, Math.Round(r.Monthly, 2), null, r.Start, r.End, true)))
+            .ToList();
+        var included = (await db.IncludedOneOffs.AsNoTracking().Select(x => x.TransactionId).ToListAsync()).ToHashSet();
+        var plan = await Plan(db, person);
+        var goal = settings.Goal is { } g ? Math.Round(g, 2) : (decimal?)null;
+        var result = Forecast.For(all, today, settings.WindowMonths, settings.Years, fixedPayments, included, plan.ChosenMonthly, goal);
+        return new(new(settings.WindowMonths, settings.Years, goal), result, fixedPayments);
     }
 
     static async Task<PlanResponse> Plan(Db db, Guid? person)
