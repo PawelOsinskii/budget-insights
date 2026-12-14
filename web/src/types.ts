@@ -28,4 +28,13 @@ export type Account = { account: string; count: number; from: string; to: string
 export type Mode = 'Single' | 'Family'
 export type Person = { id: string; name: string }
 export type Household = { configured: boolean; mode: Mode; yearsLimit: number; people: Person[]; cutoff: string }
+export type HeatRow = { categoryId: string; name: string; icon: string; values: number[]; maxIndex: number; monthlyAverage: number; total: number; trendPercent: number; essential: boolean }
+export type AnomalyCause = { categoryId: string; name: string; icon: string; amount: number; typical: number; extra: number }
+export type Anomaly = { year: number; month: number; expenses: number; typical: number; percent: number; causes: AnomalyCause[] }
+export type Stats = {
+  stats: { months: MonthTrend[]; heat: HeatRow[]; anomalies: Anomaly[]; averageExpenses: number; averageIncome: number; averageBalance: number }
+  people: { name: string; expenses: number; categories: { categoryId: string; amount: number }[] }[]
+}
+export type PlanEntry = { key: string; title: string; detail: string; yearly: number; categoryId: string | null; chosen: boolean }
+export type Plan = { items: PlanEntry[]; chosenYearly: number; chosenMonthly: number }
 export type Rule = { id: number; phrase: string; categoryId: string; amount: number | null }

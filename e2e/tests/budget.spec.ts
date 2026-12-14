@@ -142,6 +142,28 @@ test('do wyjaśnienia: BLIK do osoby – „Zostaw tak” nie pyta drugi raz', a
   await expect(page.locator('.question', { hasText: 'Anna Nowak' })).toHaveCount(0)
 })
 
+test('statystyki: lipcowe wakacje jako nietypowy miesiąc, mapa cieplna, osoby i plan oszczędzania', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Statystyki/ }).click()
+  const anomalies = page.locator('.card', { hasText: 'Miesiące odbiegające od normy' })
+  await expect(anomalies.locator('li', { hasText: 'lipiec 2026' })).toContainText('Podróże')
+  await expect(page.locator('table.heat tbody tr')).not.toHaveCount(0)
+  await expect(page.locator('table.heat thead th')).toHaveCount(14)   // kategoria + 12 miesięcy + średnio
+  await expect(page.locator('.person h3')).toHaveText([/Jan/, /Maria/])
+
+  const plan = page.locator('.card.plan')
+  await expect(plan).toContainText('Razem: 0 zł rocznie')
+  await plan.locator('li', { hasText: 'Rezygnuję z: Netflix.com' }).getByRole('checkbox').check()
+  await expect(plan.locator('.plan-total')).toContainText('588 zł rocznie')
+  await page.reload()
+  await page.getByRole('button', { name: /Statystyki/ }).click()
+  await expect(page.locator('.card.plan .plan-total')).toContainText('588 zł rocznie')
+
+  // Klik w nietypowy miesiąc przenosi do jego przeglądu
+  await anomalies.getByRole('button', { name: 'lipiec 2026' }).click()
+  await expect(page.locator('.month-nav b')).toHaveText(/lipiec 2026/i)
+})
+
 test('symulator: ograniczenie kategorii o 50% pokazuje roczną oszczędność', async ({ page }) => {
   await page.goto('/')
   const sim = page.locator('.card', { hasText: 'A gdyby tak ograniczyć' })

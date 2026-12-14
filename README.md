@@ -35,6 +35,10 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
   purchases on the same day stay two; transfers between your own accounts (same amount, opposite sign, another account,
   within 3 days) are excluded from income and expenses.
 - **History limit** – 1, 2, 3 or 5 years back (default 2); older operations are skipped with a clear message.
+- **📈 Statistics (last 12 months)** – average spending, income and what's left; **months that stand out** (spending ≥ 25%
+  and ≥ 500 zł above the median of the other months) with the categories that caused it; a **category × month heatmap**
+  with the record month of each category; a ranking with 3-month trends; **who spends on what** in a family;
+  and a **family savings plan** – tick what you agree on (cancel a subscription, −20% on bars…) and see the yearly total.
 - **❓ To explain** – a queue of what the app can't categorize on its own, biggest amounts first: regular payments
   detected by rhythm (weekly / every 2 weeks / monthly – e.g. 200 zł cash every week, 150 zł BLIK to the same person),
   single ATM withdrawals (can be **split** across categories, e.g. 250 zł groceries + 150 zł tutoring) and unknown merchants.
@@ -60,10 +64,10 @@ I work in QA, so this project is built test-first and every layer is covered:
 
 | Layer | Tool | What is tested |
 |---|---|---|
-| Domain rules | xUnit | payment rhythm detection (weekly / biweekly / monthly with tolerance), questions queue, rules with amount, cash splits, categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers between family accounts, duplicate counting (two identical coffees stay two), history limit, monthly sums, subscriptions, tips, savings simulation |
+| Domain rules | xUnit | median & anomaly detection (thresholds, causes), heatmap rows, 3-month trend, per-person shares, savings plan candidates, payment rhythm detection (weekly / biweekly / monthly with tolerance), questions queue, rules with amount, cash splits, categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers between family accounts, duplicate counting (two identical coffees stay two), history limit, monthly sums, subscriptions, tips, savings simulation |
 | **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional family (2 people, 4 banks, 28 months) with known totals; tests import them end to end and assert exact sums, categories and tips |
-| API | xUnit + WebApplicationFactory | questions found in the family data, answers with rules applied to the next statement, splits and undo, family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
-| UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, answers questions (weekly cash → tutoring, “leave it” for BLIK), checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
+| API | xUnit + WebApplicationFactory | statistics (July vacation found as anomaly, both people), savings plan choices, questions found in the family data, answers with rules applied to the next statement, splits and undo, family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
+| UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, answers questions (weekly cash → tutoring, “leave it” for BLIK), checks statistics (anomaly, heatmap, people, savings plan that survives a reload), checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
 | CI | GitHub Actions | every push runs all of the above; the Playwright HTML report is published to [GitHub Pages](https://pawelosinskii.github.io/budget-insights/) |
 
 The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.

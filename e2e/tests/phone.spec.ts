@@ -15,3 +15,11 @@ test('na telefonie lista operacji pokazuje kwoty i kategorie', async ({ page }) 
   await expect(first.locator('.amount')).toContainText('zł')
   await expect(first.getByLabel('Kategoria')).toBeVisible()
 })
+
+test('na telefonie statystyki: tabela przewija się w bok, strona nie', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Statystyki/ }).click()
+  await expect(page.locator('table.heat')).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+})

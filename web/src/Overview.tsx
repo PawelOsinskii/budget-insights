@@ -88,7 +88,7 @@ export function Overview({ year, month, onPickMonth, onCategory }: {
   )
 }
 
-function Tile({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' }) {
+export function Tile({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' }) {
   return <div className="tile"><span className="label">{label}</span><b className={tone}>{value}</b>{note && <small className={tone}>{note}</small>}</div>
 }
 

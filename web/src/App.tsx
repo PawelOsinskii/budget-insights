@@ -5,11 +5,12 @@ import { ImportView, Rules } from './ImportView'
 import { Overview } from './Overview'
 import { Questions } from './Questions'
 import { Setup } from './Setup'
+import { StatsView } from './StatsView'
 import { Transactions } from './Transactions'
 import type { Category, Household, MonthTrend } from './types'
 
-type Tab = 'overview' | 'questions' | 'transactions' | 'import' | 'rules' | 'settings'
-const TABS: [Tab, string][] = [['overview', '📊 Przegląd'], ['questions', '❓ Do wyjaśnienia'], ['transactions', '🧾 Operacje'], ['import', '📥 Import'], ['rules', '🏷️ Reguły'], ['settings', '⚙️ Ustawienia']]
+type Tab = 'overview' | 'stats' | 'questions' | 'transactions' | 'import' | 'rules' | 'settings'
+const TABS: [Tab, string][] = [['overview', '📊 Przegląd'], ['stats', '📈 Statystyki'], ['questions', '❓ Do wyjaśnienia'], ['transactions', '🧾 Operacje'], ['import', '📥 Import'], ['rules', '🏷️ Reguły'], ['settings', '⚙️ Ustawienia']]
 
 export default function App() {
   const [months, setMonths] = useState<MonthTrend[] | null>(null)
@@ -67,6 +68,8 @@ export default function App() {
       <main>
         {tab === 'overview' && (sel ? <Overview key={view} year={sel.y} month={sel.m} onPickMonth={(y, m) => setSel({ y, m })}
           onCategory={c => { setCategory(c); setTab('transactions') }} /> : <p className="muted">Najpierw wczytaj wyciąg w zakładce Import.</p>)}
+        {tab === 'stats' && <StatsView key={view} categories={categories} onPickMonth={(y, m) => { setSel({ y, m }); setTab('overview') }}
+          onCategory={c => { setCategory(c); setTab('transactions') }} />}
         {tab === 'questions' && <Questions key={person} categories={categories} onChanged={() => setVersion(v => v + 1)} />}
         {tab === 'transactions' && sel && <Transactions key={view} year={sel.y} month={sel.m} categories={categories} category={category} setCategory={setCategory} />}
         {tab === 'import' && <ImportView household={household} onDone={() => setVersion(v => v + 1)} />}

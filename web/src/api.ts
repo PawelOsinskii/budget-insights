@@ -8,7 +8,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart } from './types'
+import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart, Stats, Plan } from './types'
 
 /** Wybrana osoba (null = cała rodzina) – dokładana do zapytań o przegląd i operacje. */
 let person: string | null = null
@@ -26,6 +26,10 @@ export const api = {
     call<Tx[]>(scoped('/api/transactions?' + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])))),
   setCategory: (id: string, categoryId: string, rulePhrase?: string) => call<Tx>(`/api/transactions/${id}/category`, json('PUT', { categoryId, rulePhrase })),
   suggestedRule: (id: string) => call<{ phrase: string }>(`/api/transactions/${id}/suggested-rule`),
+  stats: () => call<Stats>(scoped('/api/stats')),
+  plan: () => call<Plan>(scoped('/api/plan')),
+  choose: (key: string) => call<Plan>(scoped('/api/plan'), json('POST', { key })),
+  unchoose: (key: string) => call<Plan>(scoped('/api/plan?key=' + encodeURIComponent(key)), { method: 'DELETE' }),
   questions: () => call<Question[]>(scoped('/api/questions')),
   answer: (transactionIds: string[], categoryId: string, rulePhrase?: string, ruleAmount?: number | null) =>
     call<{ updated: number }>('/api/questions/answer', json('POST', { transactionIds, categoryId, rulePhrase, ruleAmount })),

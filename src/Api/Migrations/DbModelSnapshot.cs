@@ -76,6 +76,26 @@ namespace Api.Migrations
                     b.ToTable("People");
                 });
 
+            modelBuilder.Entity("Api.PlanRow", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Added")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Yearly")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Plan");
+                });
+
             modelBuilder.Entity("Api.RuleRow", b =>
                 {
                     b.Property<int>("Id")

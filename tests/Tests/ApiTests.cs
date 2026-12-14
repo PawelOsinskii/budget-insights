@@ -294,4 +294,39 @@ public class ApiTests : IDisposable
         (await http.PostAsJsonAsync("/api/questions/dismiss", new DismissInput(q.Key))).EnsureSuccessStatusCode();
         Assert.DoesNotContain((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!, x => x.Key == q.Key);
     }
+
+    [Fact]
+    public async Task Stats_show_heatmap_july_anomaly_and_both_people()
+    {
+        var p = await ImportFamily();
+        var r = (await http.GetFromJsonAsync<StatsResponse>("/api/stats"))!;
+        Assert.Equal(12, r.Stats.Months.Count);
+        Assert.All(r.Stats.Heat, h => Assert.Equal(12, h.Values.Count));
+        Assert.Contains(r.Stats.Anomalies, a => a.Year == 2026 && a.Month == 7 && a.Causes[0].CategoryId == "travel");
+        Assert.Equal(["Jan", "Maria"], r.People.Select(x => x.Name).Order());
+        Assert.True(Math.Abs(r.Stats.AverageExpenses - r.People.Sum(x => x.Expenses)) <= 0.05m);
+
+        var maria = (await http.GetFromJsonAsync<StatsResponse>($"/api/stats?person={p.Maria}"))!;
+        Assert.Empty(maria.People);
+        Assert.True(maria.Stats.AverageExpenses < r.Stats.AverageExpenses);
+    }
+
+    [Fact]
+    public async Task Savings_plan_keeps_chosen_items_and_sums_them()
+    {
+        await ImportFamily();
+        var plan = (await http.GetFromJsonAsync<PlanResponse>("/api/plan"))!;
+        Assert.Equal(0m, plan.ChosenYearly);
+        var netflix = plan.Items.Single(i => i.Key == "sub:netflix.com");
+        var cut = plan.Items.Single(i => i.Key == "cut:bars");
+        await http.PostAsJsonAsync("/api/plan", new PlanInput(netflix.Key));
+        var after = (await (await http.PostAsJsonAsync("/api/plan", new PlanInput(cut.Key))).Content.ReadFromJsonAsync<PlanResponse>())!;
+        Assert.Equal(netflix.Yearly + cut.Yearly, after.ChosenYearly);
+        Assert.Equal(Math.Round(after.ChosenYearly / 12, 2), after.ChosenMonthly);
+        Assert.Equal(new[] { netflix.Key, cut.Key }.Order(), after.Items.Where(i => i.Chosen).Select(i => i.Key).Order());
+
+        var removed = (await (await http.DeleteAsync("/api/plan?key=" + Uri.EscapeDataString(netflix.Key))).Content.ReadFromJsonAsync<PlanResponse>())!;
+        Assert.Equal(cut.Yearly, removed.ChosenYearly);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/api/plan", new PlanInput("nie:ma"))).StatusCode);
+    }
 }

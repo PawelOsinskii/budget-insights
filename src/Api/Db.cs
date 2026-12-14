@@ -21,6 +21,15 @@ public class SplitRow
     public decimal Amount { get; set; }
 }
 
+/// <summary>Pozycja wybrana do planu oszczędzania (kwota z chwili wyboru).</summary>
+public class PlanRow
+{
+    public string Key { get; set; } = "";
+    public string Title { get; set; } = "";
+    public decimal Yearly { get; set; }
+    public DateOnly Added { get; set; }
+}
+
 /// <summary>Pytanie z „Do wyjaśnienia”, na które odpowiedziano „Zostaw tak”.</summary>
 public class DismissedRow
 {
@@ -58,6 +67,7 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
     public DbSet<AccountRow> Accounts => Set<AccountRow>();
     public DbSet<SplitRow> Splits => Set<SplitRow>();
     public DbSet<DismissedRow> Dismissed => Set<DismissedRow>();
+    public DbSet<PlanRow> Plan => Set<PlanRow>();
 
     public async Task<Household?> HouseholdAsync()
     {
@@ -85,6 +95,7 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
         b.Entity<HouseholdRow>().Property(x => x.Mode).HasConversion<string>();
         b.Entity<AccountRow>().HasKey(x => x.Name);
         b.Entity<DismissedRow>().HasKey(x => x.Key);
+        b.Entity<PlanRow>(e => { e.HasKey(x => x.Key); e.Property(x => x.Yearly).HasConversion<double>(); });
         b.Entity<SplitRow>(e => { e.Property(x => x.Amount).HasConversion<double>(); e.HasIndex(x => x.TransactionId); });
         b.Entity<RuleRow>().Property(x => x.Amount).HasConversion<double?>();
     }

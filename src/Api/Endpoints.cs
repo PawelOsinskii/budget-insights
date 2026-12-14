@@ -20,6 +20,12 @@ public record TxDto(Guid Id, DateOnly Date, decimal Amount, string Currency, str
 public record AnswerInput(IReadOnlyList<Guid> TransactionIds, string CategoryId, string? RulePhrase, decimal? RuleAmount);
 public record SplitInput(IReadOnlyList<SplitPart> Parts);
 public record DismissInput(string Key);
+public record PersonStats(string Name, decimal Expenses, IReadOnlyList<CategoryAmount> Categories);
+public record CategoryAmount(string CategoryId, decimal Amount);
+public record StatsResponse(StatsView Stats, IReadOnlyList<PersonStats> People);
+public record PlanEntry(string Key, string Title, string Detail, decimal Yearly, string? CategoryId, bool Chosen);
+public record PlanResponse(IReadOnlyList<PlanEntry> Items, decimal ChosenYearly, decimal ChosenMonthly);
+public record PlanInput(string Key);
 
 public static class Endpoints
 {
@@ -185,6 +191,39 @@ public static class Endpoints
 
         api.MapGet("/months", async (Guid? person, Db db) => Budget.Trend(await Scope(db, person)));
 
+        // Statystyki ostatnich 12 miesięcy: mapa cieplna, nietypowe miesiące; w rodzinie – kto ile wydaje
+        api.MapGet("/stats", async (Guid? person, Db db) =>
+        {
+            var all = await Scope(db, person);
+            var people = new List<PersonStats>();
+            var h = await db.HouseholdAsync();
+            if (person is null && h is { Mode: HouseholdMode.Family })
+            {
+                var owners = (await db.OwnersAsync()).Where(o => o.Value is not null)
+                    .ToDictionary(o => o.Key, o => h.People.FirstOrDefault(p => p.Id == o.Value)?.Name ?? "?");
+                people = Stats.People(all, owners)
+                    .Select(p => new PersonStats(p.Name, p.Expenses, p.Categories.Select(c => new CategoryAmount(c.CategoryId, c.Amount)).ToList())).ToList();
+            }
+            return new StatsResponse(Stats.For(all), people);
+        });
+
+        // Plan oszczędzania: propozycje z danych + zaznaczone pozycje (zostają, nawet gdy propozycja zniknie)
+        api.MapGet("/plan", async (Guid? person, Db db) => await Plan(db, person));
+        api.MapPost("/plan", async (PlanInput input, Guid? person, Db db, TimeProvider clock) =>
+        {
+            var item = SavingsPlan.Candidates(await Scope(db, person)).FirstOrDefault(p => p.Key == input.Key);
+            if (item is null) return Results.BadRequest(new { error = "Nie ma takiej propozycji." });
+            if (await db.Plan.FindAsync(item.Key) is null)
+                db.Plan.Add(new PlanRow { Key = item.Key, Title = item.Title, Yearly = item.Yearly, Added = Today(clock) });
+            await db.SaveChangesAsync();
+            return Results.Ok(await Plan(db, person));
+        });
+        api.MapDelete("/plan", async (string key, Guid? person, Db db) =>
+        {
+            await db.Plan.Where(p => p.Key == key).ExecuteDeleteAsync();
+            return Results.Ok(await Plan(db, person));
+        });
+
         api.MapGet("/months/{year:int}/{month:int}", async (int year, int month, Guid? person, Db db) =>
         {
             if (month is < 1 or > 12) return Results.BadRequest(new { error = "Niepoprawny miesiąc." });
@@ -325,6 +364,19 @@ public static class Endpoints
             await Recalculate(db);
             return Results.Ok(new { removed });
         });
+    }
+
+    static async Task<PlanResponse> Plan(Db db, Guid? person)
+    {
+        var chosen = await db.Plan.AsNoTracking().ToListAsync();
+        var keys = chosen.Select(c => c.Key).ToHashSet();
+        var candidates = SavingsPlan.Candidates(await Scope(db, person));
+        var items = candidates.Select(p => new PlanEntry(p.Key, p.Title, p.Detail, p.Yearly, p.CategoryId, keys.Contains(p.Key)))
+            .Concat(chosen.Where(c => candidates.All(p => p.Key != c.Key))
+                .Select(c => new PlanEntry(c.Key, c.Title, $"wybrane {c.Added:dd.MM.yyyy}", Math.Round(c.Yearly, 2), null, true)))
+            .OrderByDescending(p => p.Chosen).ThenByDescending(p => p.Yearly).ToList();
+        var yearly = items.Where(i => i.Chosen).Sum(i => i.Yearly);
+        return new(items, yearly, Math.Round(yearly / 12, 2));
     }
 
     static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
