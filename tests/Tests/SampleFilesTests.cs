@@ -3,8 +3,8 @@ using Samples;
 using Xunit;
 
 /// <summary>
-/// Pliki w folderze samples/ (do obejrzenia w repozytorium i wypróbowania aplikacji) muszą odpowiadać generatorowi.
-/// Odświeżenie: ustaw zmienną UPDATE_SAMPLES=1 i uruchom testy.
+/// Pliki w samples/ (do obejrzenia w repozytorium i wypróbowania aplikacji) muszą odpowiadać generatorowi.
+/// Odświeżenie: UPDATE_SAMPLES=1 dotnet test
 /// </summary>
 public class SampleFilesTests
 {
@@ -18,12 +18,14 @@ public class SampleFilesTests
     [Fact]
     public void Committed_sample_statements_match_the_generator()
     {
+        var f = SampleFamily.Default;
         var dir = Dir();
-        if (Environment.GetEnvironmentVariable("UPDATE_SAMPLES") == "1") SampleStatements.WriteAll(dir);
+        if (Environment.GetEnvironmentVariable("UPDATE_SAMPLES") == "1") f.WriteAll(dir);
         static string Text(string s) => s.ReplaceLineEndings("\n");
-        Assert.Equal(Text(SampleStatements.MBankCsv()), Text(File.ReadAllText(Path.Combine(dir, "mbank-przyklad.csv"))));
-        Assert.Equal(Text(SampleStatements.RevolutCsv()), Text(File.ReadAllText(Path.Combine(dir, "revolut-przyklad.csv"))));
+        Assert.Equal(Text(f.MBankCsv()), Text(File.ReadAllText(Path.Combine(dir, "mbank-jan.csv"))));
+        Assert.Equal(Text(f.RevolutCsv()), Text(File.ReadAllText(Path.Combine(dir, "revolut-jan.csv"))));
+        Assert.Equal(Text(f.MillenniumCsv()), Text(File.ReadAllText(Path.Combine(dir, "millennium-maria.csv"))));
         // PDF zawiera datę utworzenia – porównujemy odczytany tekst
-        Assert.Equal(PdfText.Lines(SampleStatements.PkoPdf()), PdfText.Lines(File.ReadAllBytes(Path.Combine(dir, "pko-przyklad.pdf"))));
+        Assert.Equal(PdfText.Lines(f.PkoPdf()), PdfText.Lines(File.ReadAllBytes(Path.Combine(dir, "pko-maria.pdf"))));
     }
 }

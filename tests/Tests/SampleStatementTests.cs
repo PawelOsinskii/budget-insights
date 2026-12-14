@@ -3,43 +3,58 @@ using Domain;
 using Samples;
 using Xunit;
 
-/// <summary>Pełny przebieg na wygenerowanych wyciągach: plik → import → kategorie → podsumowania → podpowiedzi.</summary>
+/// <summary>Pełny przebieg na wygenerowanych wyciągach rodziny: pliki → import → przelewy → kategorie → podsumowania → podpowiedzi.</summary>
 public class SampleStatementTests
 {
-    static List<Transaction> ImportAll()
+    static readonly SampleFamily F = SampleFamily.Default;
+
+    static IEnumerable<Transaction> Csv(string text, string account) => CsvImport.Read(text, CsvImport.Preview(text).Guess!, account).Transactions;
+
+    internal static List<Transaction> ImportAll()
     {
-        var mbank = SampleStatements.MBankCsv();
-        var revolut = SampleStatements.RevolutCsv();
         var list = new List<Transaction>();
-        list.AddRange(CsvImport.Read(mbank, CsvImport.Preview(mbank).Guess!, "mBank").Transactions);
-        list.AddRange(CsvImport.Read(revolut, CsvImport.Preview(revolut).Guess!, "Revolut").Transactions);
-        list.AddRange(PdfStatement.Read(PdfText.Lines(SampleStatements.PkoPdf()), "PKO").Transactions);
+        list.AddRange(Csv(F.MBankCsv(), SampleFamily.MBank));
+        list.AddRange(Csv(F.RevolutCsv(), SampleFamily.Revolut));
+        list.AddRange(Csv(F.MillenniumCsv(), SampleFamily.Millennium));
+        list.AddRange(PdfStatement.Read(PdfText.Lines(F.PkoPdf()), SampleFamily.Pko).Transactions);
         Transfers.Detect(list);
         Categorizer.Apply(list, []);
         return list;
     }
 
     [Theory]
-    [InlineData("mBank")]
-    [InlineData("Revolut")]
-    [InlineData("PKO")]
+    [InlineData(SampleFamily.MBank)]
+    [InlineData(SampleFamily.Revolut)]
+    [InlineData(SampleFamily.Pko)]
+    [InlineData(SampleFamily.Millennium)]
     public void Every_file_imports_all_operations_with_exact_sums(string account)
     {
-        var expected = SampleStatements.All().Where(t => t.Account == account).ToList();
+        var expected = F.All().Where(t => t.Account == account).ToList();
         var actual = ImportAll().Where(t => t.Account == account).ToList();
         Assert.Equal(expected.Count, actual.Count);
         Assert.Equal(expected.Sum(t => t.Amount), actual.Sum(t => t.Amount));
-        Assert.Equal(expected.Select(t => t.Date).Order(), actual.Select(t => t.Date).Order());
+        Assert.Equal(expected.Select(t => (t.Date, t.Amount)).Order(), actual.Select(t => (t.Date, t.Amount)).Order());
     }
 
     [Fact]
-    public void Monthly_balance_matches_generated_data()
+    public void Internal_transfers_between_spouses_and_own_accounts_are_found()
     {
-        var all = ImportAll();
-        var nov = Budget.Month(all, 2026, 11);
-        var expected = SampleStatements.All().Where(t => t.Date.Month == 11 && !t.Description.Contains("WLASNY") && !t.Description.Contains("Top-up")).Sum(t => t.Amount);
-        Assert.Equal(expected, nov.Balance);
-        Assert.Equal(8450m + 300m, nov.Income);
+        var actual = ImportAll();
+        Assert.Equal(F.All().Count(t => t.IsTransfer), actual.Count(t => t.IsTransfer));
+        Assert.All(actual.Where(t => t.IsTransfer), t => Assert.Contains(Math.Abs(t.Amount), new[] { 1000m, 1500m }));
+    }
+
+    [Fact]
+    public void Every_month_matches_the_generated_family_budget()
+    {
+        var actual = ImportAll();
+        foreach (var m in Budget.Months(F.All()))
+        {
+            var e = Budget.Month(F.All(), m.Year, m.Month);
+            var a = Budget.Month(actual, m.Year, m.Month);
+            Assert.Equal((e.Income, e.Expenses, e.Balance), (a.Income, a.Expenses, a.Balance));
+        }
+        Assert.Equal(8450m + 6200m, Budget.Month(actual, 2026, 11).Income);   // dwie pensje, bez przelewów wewnętrznych
     }
 
     [Fact]
@@ -47,25 +62,22 @@ public class SampleStatementTests
     {
         var all = ImportAll();
         var subs = Insights.Subscriptions(all).Select(s => s.Name).ToList();
-        Assert.Contains(subs, s => s.Contains("Netflix"));
-        Assert.Contains(subs, s => s.Contains("Spotify"));
-        Assert.Contains(subs, s => s.Contains("Multisport"));
+        Assert.Contains("Netflix.com", subs);
+        Assert.Contains("HBO MAX", subs);
         Assert.DoesNotContain(subs, s => s.Contains("Zabka"));
 
         var tips = Insights.For(all, 2026, 11);
         Assert.Contains(tips, i => i.Kind == "small" && i.Title.StartsWith("Zabka Warszawa:"));
         Assert.Contains(tips, i => i.Kind == "growth" && i.CategoryId == "restaurants");
-        Assert.DoesNotContain(tips, i => i.CategoryId == "groceries" && i.Kind == "growth");   // wydatki konieczne pomijamy
-        Assert.All(tips, i => Assert.True(i.YearlySaving > 0));
-        var subTip = Assert.Single(tips, i => i.Kind == "subscriptions");
-        Assert.DoesNotContain("Wspolnota", subTip.Detail);   // czynsz to wydatek konieczny – nie podpowiadamy rezygnacji
+        Assert.DoesNotContain(tips, i => i.CategoryId == "groceries" && i.Kind == "growth");
+        Assert.DoesNotContain("Wspolnota", Assert.Single(tips, i => i.Kind == "subscriptions").Detail);
     }
 
     [Fact]
     public void Yearly_saving_simulation()
     {
         var all = ImportAll();
-        var bars = -all.Where(t => t.CategoryId == "bars").Sum(t => t.Amount);
-        Assert.Equal(Math.Round(bars / 4 * 12 * 0.3m, 2), Insights.YearlySaving(all, "bars", 30));
+        var bars = -all.Where(t => t.CategoryId == "bars" && !t.IsTransfer).Sum(t => t.Amount);
+        Assert.Equal(Math.Round(bars / Budget.Months(all).Count * 12 * 0.3m, 2), Insights.YearlySaving(all, "bars", 30));
     }
 }

@@ -8,14 +8,22 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping } from './types'
+import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode } from './types'
+
+/** Wybrana osoba (null = cała rodzina) – dokładana do zapytań o przegląd i operacje. */
+let person: string | null = null
+export const setScopePerson = (id: string | null) => { person = id }
+const scoped = (url: string) => person ? url + (url.includes('?') ? '&' : '?') + 'person=' + person : url
 
 export const api = {
   categories: () => call<Category[]>('/api/categories'),
-  months: () => call<MonthTrend[]>('/api/months'),
-  month: (y: number, m: number) => call<MonthView>(`/api/months/${y}/${m}`),
+  household: () => call<Household>('/api/household'),
+  saveHousehold: (mode: Mode, yearsLimit: number, people: { id?: string; name: string }[]) =>
+    call<{ removedOld: number }>('/api/household', json('PUT', { mode, yearsLimit, people })),
+  months: () => call<MonthTrend[]>(scoped('/api/months')),
+  month: (y: number, m: number) => call<MonthView>(scoped(`/api/months/${y}/${m}`)),
   transactions: (p: { year?: number; month?: number; category?: string; q?: string }) =>
-    call<Tx[]>('/api/transactions?' + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))),
+    call<Tx[]>(scoped('/api/transactions?' + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])))),
   setCategory: (id: string, categoryId: string, rulePhrase?: string) => call<Tx>(`/api/transactions/${id}/category`, json('PUT', { categoryId, rulePhrase })),
   suggestedRule: (id: string) => call<{ phrase: string }>(`/api/transactions/${id}/suggested-rule`),
   accounts: () => call<Account[]>('/api/accounts'),
@@ -24,11 +32,12 @@ export const api = {
   addRule: (phrase: string, categoryId: string) => call<Rule>('/api/rules', json('POST', { phrase, categoryId })),
   deleteRule: (id: number) => call<void>(`/api/rules/${id}`, { method: 'DELETE' }),
   demo: () => call<{ added: number }>('/api/demo', { method: 'POST' }),
-  savings: (category: string, percent: number) => call<{ yearly: number }>(`/api/savings?category=${category}&percent=${percent}`),
-  import: (file: File, account: string, mapping?: CsvMapping) => {
+  savings: (category: string, percent: number) => call<{ yearly: number }>(scoped(`/api/savings?category=${category}&percent=${percent}`)),
+  import: (file: File, account: string, personId: string | null, mapping?: CsvMapping) => {
     const form = new FormData()
     form.append('file', file)
     form.append('account', account)
+    if (personId) form.append('personId', personId)
     if (mapping) form.append('mapping', JSON.stringify(mapping))
     return call<ImportResponse>('/api/import', { method: 'POST', body: form })
   },

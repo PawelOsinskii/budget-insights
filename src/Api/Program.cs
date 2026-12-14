@@ -8,6 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 var dbPath = builder.Configuration["DbPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BudgetInsights", "budget.db");
 Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
 builder.Services.AddDbContext<Db>(o => o.UseSqlite($"Data Source={dbPath}"));
+// „Dziś” można ustawić na stałe (testy E2E: --Today 2026-12-14), inaczej zegar systemowy
+var fixedToday = builder.Configuration["Today"];
+builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
+    ? new Api.FixedDayClock(DateOnly.Parse(fixedToday, System.Globalization.CultureInfo.InvariantCulture))
+    : TimeProvider.System);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 var app = builder.Build();

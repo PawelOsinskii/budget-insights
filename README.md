@@ -29,8 +29,12 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
 - **Import from any bank** – PDF monthly statements and CSV history exports. The app detects the format by content,
   finds the header row and the columns by name (Polish and English), understands `1 234,56`, `1.234,56 PLN`, `-1234.56`,
   separate debit/credit columns and Windows-1250 files. Unknown CSV layout? Point at the columns once.
-- **Never counts twice** – re-uploading the same statement adds nothing; transfers between your own accounts
-  (same amount, opposite sign, another account, within 3 days) are excluded from income and expenses.
+- **One person or the whole family** – choose at the start; each account belongs to a person, the overview shows
+  the family total or one person. Transfers between family accounts (e.g. to the shared account) are not spending.
+- **Never counts twice** – re-uploading the same statement or overlapping statements adds nothing, while two identical
+  purchases on the same day stay two; transfers between your own accounts (same amount, opposite sign, another account,
+  within 3 days) are excluded from income and expenses.
+- **History limit** – 1, 2, 3 or 5 years back (default 2); older operations are skipped with a clear message.
 - **Automatic categories** – built-in rules for popular Polish merchants (Biedronka, Żabka, Orlen, Bolt, Netflix, Multisport…)
   plus your own rules. Change one transaction's category and the app offers a rule for all similar ones.
 - **Monthly overview** – income, expenses, balance and savings rate; spending by category; day-by-day spending;
@@ -52,15 +56,16 @@ I work in QA, so this project is built test-first and every layer is covered:
 
 | Layer | Tool | What is tested |
 |---|---|---|
-| Domain rules | xUnit | categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers, monthly sums, subscriptions, tips, savings simulation |
-| **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional person with known totals; tests import them end to end and assert exact sums, categories and tips |
-| API | xUnit + WebApplicationFactory | import (PDF/CSV/mapping), duplicates, validation errors, rules, account deletion – each test on its own SQLite file |
-| UI end to end | **Playwright** | uploads the generated PDF/CSV files through the real UI, checks the overview, the tips, the simulator, rule creation and filtering – on **desktop and phone** viewports |
+| Domain rules | xUnit | categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers between family accounts, duplicate counting (two identical coffees stay two), history limit, monthly sums, subscriptions, tips, savings simulation |
+| **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional family (2 people, 4 banks, 28 months) with known totals; tests import them end to end and assert exact sums, categories and tips |
+| API | xUnit + WebApplicationFactory | family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
+| UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
 | CI | GitHub Actions | every push runs all of the above; the Playwright HTML report is published to [GitHub Pages](https://pawelosinskii.github.io/budget-insights/) |
 
 The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.
 A few real bugs these tests caught while building: `Pizzeria` not matching the `pizza` rule, and a number in a PDF
-description (`STACJA 77`) merging with the amount column (`77 200,00`).
+description (`STACJA 77`) merging with the amount column (`77 200,00`), amounts over 999 without a thousands separator
+(`6200,00`) being skipped in PDFs, and identical same-day purchases being treated as duplicates.
 
 ## Stack
 

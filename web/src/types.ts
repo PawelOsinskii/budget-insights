@@ -16,6 +16,11 @@ export type Tx = {
 }
 export type CsvMapping = { date: number; description: number; amount?: number | null; counterparty?: number | null; debit?: number | null; credit?: number | null; currency?: number | null; headerRow: number }
 export type CsvPreview = { delimiter: string; header: string[]; rows: string[][]; guess: CsvMapping | null }
-export type ImportResponse = { added: number; duplicates: number; transfers: number; errors: string[]; needsMapping: CsvPreview | null }
-export type Account = { account: string; count: number; from: string; to: string }
+export type ImportResponse = {
+  added: number; duplicates: number; transfers: number; errors: string[]; needsMapping: CsvPreview | null; tooOld: number; cutoff: string | null
+}
+export type Account = { account: string; count: number; from: string; to: string; personId: string | null; personName: string | null }
+export type Mode = 'Single' | 'Family'
+export type Person = { id: string; name: string }
+export type Household = { configured: boolean; mode: Mode; yearsLimit: number; people: Person[]; cutoff: string }
 export type Rule = { id: number; phrase: string; categoryId: string }

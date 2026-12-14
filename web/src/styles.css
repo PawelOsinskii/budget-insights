@@ -119,3 +119,17 @@ table.mini tfoot td { font-weight: 700; border-bottom: 0; }
 .scroll { overflow-x: auto; margin-bottom: 0.75rem; }
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1.5rem 0; }
 a { color: var(--accent); }
+
+/* Ustawienia budżetu i osoby */
+.setup .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+.setup .choice button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; text-align: left; padding: 0.9rem; border: 2px solid var(--border); background: var(--surface); }
+.setup .choice button span { font-size: 1.6rem; }
+.setup .choice button.active { border-color: var(--accent); }
+.setup .choice small { color: var(--muted); }
+.setup .row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.setup .row input { flex: 1; }
+.setup h3 { margin: 0.5rem 0; font-size: 1rem; }
+.error { color: var(--danger, #c0392b); }
+select.person { font-weight: 600; }
+.accounts .who { font-style: normal; font-size: 0.8rem; margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--border); }
+@media (max-width: 560px) { .setup .choice { grid-template-columns: 1fr; } }

@@ -26,7 +26,7 @@ export default defineConfig({
     { name: 'telefon', testMatch: 'phone.spec.ts', dependencies: ['desktop'], use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'msedge' } },
   ],
   webServer: {
-    command: `dotnet run --project ../src/Api -c Release --no-launch-profile -- --urls http://localhost:${port} --DbPath "${db}"`,
+    command: `dotnet run --project ../src/Api -c Release --no-launch-profile -- --urls http://localhost:${port} --DbPath "${db}" --Today 2026-12-14`,
     url: `http://localhost:${port}/api/categories`,
     timeout: 180_000,
     reuseExistingServer: false,

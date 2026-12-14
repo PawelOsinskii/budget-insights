@@ -31,7 +31,7 @@ export function Transactions({ year, month, categories, category, setCategory }:
     <section className="card">
       <div className="filters">
         <input type="search" placeholder="Szukaj: np. żabka, uber…" value={q} onChange={e => setQ(e.target.value)} />
-        <select value={category} onChange={e => setCategory(e.target.value)}>
+        <select aria-label="Filtr kategorii" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="">Wszystkie kategorie</option>
           {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>

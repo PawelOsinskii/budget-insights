@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import type { Account, Category, CsvMapping, CsvPreview, Rule } from './types'
+import type { Account, Category, CsvMapping, CsvPreview, Household, Rule } from './types'
 
-export function ImportView({ onDone }: { onDone: () => void }) {
+const day = (d: string) => new Date(d).toLocaleDateString('pl-PL')
+
+export function ImportView({ household, onDone }: { household: Household; onDone: () => void }) {
+  const family = household.mode === 'Family'
   const [accounts, setAccounts] = useState<Account[]>([])
   const [account, setAccount] = useState('')
+  const [personId, setPersonId] = useState('')
+  const known = accounts.find(a => a.account === account.trim())
+  // Znane konto ma już właściciela – podpowiadamy go
+  useEffect(() => { if (known?.personId) setPersonId(known.personId) }, [known?.personId])
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<string[]>([])
@@ -18,13 +25,14 @@ export function ImportView({ onDone }: { onDone: () => void }) {
     try {
       for (const f of list) {
         try {
-          const r = await api.import(f, account.trim(), map)
+          const r = await api.import(f, account.trim(), family ? personId : null, map)
           if (r.needsMapping) {
             setMapping({ file: f, preview: r.needsMapping, map: { date: 0, description: 1, amount: 2, headerRow: 0 } })
             out.push(`❓ ${f.name}: nie rozpoznano kolumn – wskaż je poniżej.`)
             continue
           }
           out.push(`✅ ${f.name}: dodano ${r.added} operacji${r.duplicates ? `, pominięto ${r.duplicates} już wczytanych` : ''}${r.transfers ? `, przelewy własne: ${r.transfers}` : ''}.`)
+          if (r.tooOld) out.push(`📅 ${f.name}: pominięto ${r.tooOld} operacji starszych niż ${day(r.cutoff!)} (zakres ${household.yearsLimit} ${household.yearsLimit === 1 ? 'rok' : household.yearsLimit === 5 ? 'lat' : 'lata'} – zmienisz go w Ustawieniach).`)
           r.errors.slice(0, 5).forEach(e => out.push(`⚠️ ${e}`))
           if (r.errors.length > 5) out.push(`⚠️ …i ${r.errors.length - 5} innych wierszy`)
         } catch (e) { out.push(`❌ ${f.name}: ${(e as Error).message}`) }
@@ -46,11 +54,17 @@ export function ImportView({ onDone }: { onDone: () => void }) {
           <input list="accounts" placeholder="np. mBank – osobiste" value={account} onChange={e => setAccount(e.target.value)} maxLength={60} />
           <datalist id="accounts">{accounts.map(a => <option key={a.account} value={a.account} />)}</datalist>
         </label>
+        {family && <label>Czyje to konto
+          <select value={personId} disabled={!!known?.personId} onChange={e => setPersonId(e.target.value)}>
+            <option value="">– wybierz osobę –</option>
+            {household.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>}
         <label className="drop">
           <input type="file" multiple accept=".pdf,.csv,.txt" onChange={e => setFiles(Array.from(e.target.files ?? []))} />
           {files.length ? files.map(f => f.name).join(', ') : 'Wybierz pliki PDF / CSV (można kilka naraz)'}
         </label>
-        <button className="primary" disabled={busy || !files.length || !account.trim()} onClick={() => upload(files)}>{busy ? 'Wczytywanie…' : 'Wczytaj'}</button>
+        <button className="primary" disabled={busy || !files.length || !account.trim() || (family && !personId)} onClick={() => upload(files)}>{busy ? 'Wczytywanie…' : 'Wczytaj'}</button>
         {log.length > 0 && <ul className="log">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       </section>
 
@@ -60,7 +74,7 @@ export function ImportView({ onDone }: { onDone: () => void }) {
         <h2>🏦 Wczytane konta</h2>
         {accounts.length === 0 ? <EmptyDemo onDone={() => { loadAccounts(); onDone() }} /> :
           <ul className="accounts">{accounts.map(a => <li key={a.account}>
-            <span><b>{a.account}</b><small>{a.count} operacji · {new Date(a.from).toLocaleDateString('pl-PL')} – {new Date(a.to).toLocaleDateString('pl-PL')}</small></span>
+            <span><b>{a.account}</b>{a.personName && <em className="who">{a.personName}</em>}<small>{a.count} operacji · {day(a.from)} – {day(a.to)}</small></span>
             <button className="link danger" onClick={async () => {
               if (!confirm(`Usunąć wszystkie operacje z konta „${a.account}”?`)) return
               await api.deleteAccount(a.account); loadAccounts(); onDone()

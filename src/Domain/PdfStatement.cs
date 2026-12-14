@@ -12,7 +12,7 @@ public static partial class PdfStatement
     [GeneratedRegex(@"^\s*(\d{2}[.\-/]\d{2}[.\-/]\d{4}|\d{4}-\d{2}-\d{2})\b")]
     private static partial Regex DateStart();
 
-    [GeneratedRegex(@"(?<![\d,.])([+\-−]?\s?\d{1,3}(?:[  .]\d{3})*,\d{2}|[+\-−]?\d+\.\d{2})(?![\d,])(?:\s?(PLN|EUR|USD|GBP|CHF|zł))?")]
+    [GeneratedRegex(@"(?<![\d,.])([+\-−]?\s?(?:\d{1,3}(?:[  .]\d{3})+|\d+),\d{2}|[+\-−]?\d+\.\d{2})(?![\d,])(?:\s?(PLN|EUR|USD|GBP|CHF|zł))?")]
     private static partial Regex AmountRx();
 
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();

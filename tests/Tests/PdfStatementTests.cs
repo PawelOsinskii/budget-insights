@@ -50,4 +50,15 @@ public class PdfStatementTests
         Assert.Equal(-200m, t.Amount);
         Assert.Equal("PLATNOSC ORLEN STACJA 77", t.Description);
     }
+
+    [Theory]
+    [InlineData("10.08.2024 | WYNAGRODZENIE | 6200,00 | 10478,76", 6200)]
+    [InlineData("10.08.2024 | WYNAGRODZENIE | 6 200,00 | 10 478,76", 6200)]
+    [InlineData("10.08.2024 | WYNAGRODZENIE | 12345,67 | 20000,00", 12345.67)]
+    [InlineData("11.08.2024 | UZNANIE PRZELEW JAN PRZYKLADOWY 1000,00 | 11478,76", 1000)]
+    public void Amounts_over_thousand_with_and_without_separators(string line, double expected)
+    {
+        var t = Assert.Single(PdfStatement.Read([line], "x").Transactions);
+        Assert.Equal((decimal)expected, Math.Abs(t.Amount));
+    }
 }

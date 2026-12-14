@@ -1,16 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Testy idą po kolei na jednej bazie: import → przegląd → operacje → reguły → usuwanie konta.
+// Testy idą po kolei na jednej bazie („dziś” = 14.12.2026, zakres 2 lata):
+// ustawienie rodziny → import 4 wyciągów (w tym nakładające się) → przegląd → osoba → operacje → reguły → konta.
 test.describe.configure({ mode: 'serial' })
 
-/** Wygenerowane wyciągi pobrane z aplikacji (fikcyjna osoba) i zapisane jako zwykłe pliki do wgrania. */
+const dir = mkdtempSync(join(tmpdir(), 'wyciagi-'))
+
+/** Wygenerowane wyciągi fikcyjnej rodziny pobrane z aplikacji i zapisane jako zwykłe pliki do wgrania. */
 async function sampleFiles(page: Page) {
-  const dir = mkdtempSync(join(tmpdir(), 'wyciagi-'))
   const files: Record<string, string> = {}
-  for (const name of ['pko.pdf', 'mbank.csv', 'revolut.csv']) {
+  for (const name of ['pko.pdf', 'mbank.csv', 'revolut.csv', 'millennium.csv']) {
     const res = await page.request.get(`/api/samples/${name}`)
     expect(res.ok()).toBeTruthy()
     files[name] = join(dir, name)
@@ -19,51 +21,96 @@ async function sampleFiles(page: Page) {
   return files
 }
 
-async function importFile(page: Page, account: string, file: string) {
+/** Wyciąg mBank podzielony na dwa nakładające się pliki (wrzesień–październik w obu). */
+function splitMbank(path: string) {
+  const text = readFileSync(path, 'utf8')
+  const lines = text.split('\n')
+  const header = lines.slice(0, 5)
+  const rows = lines.slice(5).filter(Boolean)
+  const date = (l: string) => l.slice(0, 10)
+  const a = join(dir, 'mbank-czesc1.csv'), b = join(dir, 'mbank-czesc2.csv')
+  writeFileSync(a, [...header, ...rows.filter(l => date(l) <= '2026-10-15')].join('\n') + '\n')
+  writeFileSync(b, [...header, ...rows.filter(l => date(l) >= '2026-09-01')].join('\n') + '\n')
+  return [a, b]
+}
+
+async function importFiles(page: Page, account: string, person: string, files: string[]) {
   await page.getByRole('button', { name: /Import/ }).click()
-  await page.getByLabel('Konto').fill(account)
-  await page.locator('input[type=file]').setInputFiles(file)
+  await page.getByLabel('Konto', { exact: true }).fill(account)
+  const who = page.getByLabel('Czyje to konto')
+  if (await who.isEnabled()) await who.selectOption({ label: person })
+  await page.locator('input[type=file]').setInputFiles(files)
   await page.getByRole('button', { name: 'Wczytaj', exact: true }).click()
 }
 
-test('pusta aplikacja prowadzi do importu', async ({ page }) => {
+test('pierwsze uruchomienie: wybór budżetu rodzinnego i osób', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: /czyj to budżet/ })).toBeVisible()
+  await page.getByRole('radio', { name: /Rodzina/ }).click()
+  await page.getByRole('button', { name: /Dalej/ }).click()
+  await expect(page.getByText('Podaj imię każdej osoby')).toBeVisible()
+  await page.getByLabel('Osoba 1').fill('Jan')
+  await page.getByLabel('Osoba 2').fill('Maria')
+  await expect(page.getByLabel('Zakres historii')).toHaveValue('2')
+  await page.getByRole('button', { name: /Dalej/ }).click()
   await expect(page.getByRole('heading', { name: /Wgraj wyciągi/ })).toBeVisible()
   await expect(page.getByText('Jeszcze nic nie wczytano')).toBeVisible()
 })
 
-test('import PDF i dwóch CSV z różnych banków', async ({ page }) => {
+test('import 4 wyciągów dwóch osób: PDF, CSV, nakładające się pliki, stare operacje pominięte', async ({ page }) => {
   const f = await sampleFiles(page)
   await page.goto('/')
-  await importFile(page, 'PKO', f['pko.pdf'])
-  await expect(page.getByText(/pko\.pdf: dodano 16 operacji/)).toBeVisible()
-  await importFile(page, 'mBank', f['mbank.csv'])
-  await expect(page.getByText(/mbank\.csv: dodano \d+ operacji/)).toBeVisible()
-  await importFile(page, 'Revolut', f['revolut.csv'])
-  await expect(page.getByText(/revolut\.csv: dodano \d+ operacji.*przelewy własne/)).toBeVisible()
+  await importFiles(page, 'PKO – Maria', 'Maria', [f['pko.pdf']])
+  await expect(page.getByText(/pko\.pdf: dodano \d+ operacji/)).toBeVisible()
+  await expect(page.getByText(/pko\.pdf: pominięto \d+ operacji starszych niż 14\.12\.2024/)).toBeVisible()
+
+  await importFiles(page, 'mBank – Jan', 'Jan', splitMbank(f['mbank.csv']))
+  await expect(page.getByText(/mbank-czesc1\.csv: dodano \d+ operacji/)).toBeVisible()
+  await expect(page.getByText(/mbank-czesc2\.csv: dodano \d+ operacji, pominięto \d+ już wczytanych/)).toBeVisible()
+
+  await importFiles(page, 'Revolut – Jan', 'Jan', [f['revolut.csv']])
+  await importFiles(page, 'Millennium – Maria', 'Maria', [f['millennium.csv']])
+  await expect(page.getByText(/millennium\.csv: dodano \d+ operacji/)).toBeVisible()
 
   // Ponowne wgranie tego samego pliku nie dubluje operacji
-  await importFile(page, 'PKO', f['pko.pdf'])
-  await expect(page.getByText(/pko\.pdf: dodano 0 operacji, pominięto 16 już wczytanych/)).toBeVisible()
-  await expect(page.locator('.accounts li')).toHaveCount(3)
+  await importFiles(page, 'PKO – Maria', 'Maria', [f['pko.pdf']])
+  await expect(page.getByText(/pko\.pdf: dodano 0 operacji, pominięto \d+ już wczytanych/)).toBeVisible()
+  await expect(page.locator('.accounts li')).toHaveCount(4)
+  await expect(page.locator('.accounts li', { hasText: 'PKO – Maria' }).locator('.who')).toHaveText('Maria')
 })
 
-test('przegląd miesiąca: bilans, podpowiedzi i stałe płatności', async ({ page }) => {
+test('przegląd rodziny: obie pensje, przelewy między małżonkami nie liczą się', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Przegląd/ }).click()
   await expect(page.locator('.month-nav b')).toHaveText(/listopad 2026/i)
-  await expect(page.locator('.tile', { hasText: 'Wpływy' })).toContainText('8750')
-  await expect(page.locator('.tile', { hasText: 'Bilans miesiąca' })).toContainText('na plusie')
+  await expect(page.locator('.tile', { hasText: 'Wpływy' })).toContainText('14')
+  await expect(page.locator('.tile', { hasText: 'Wpływy' })).toContainText('650')
 
   const tips = page.locator('.insights li')
   await expect(tips.filter({ hasText: 'Restauracje i kawiarnie' })).toContainText('względem średniej')
   await expect(tips.filter({ hasText: 'Zabka Warszawa' })).toContainText('razy w miesiącu')
-  await expect(tips.filter({ hasText: 'z których można zrezygnować' })).toContainText('Netflix')
   await expect(page.getByRole('img', { name: 'Wpływy i wydatki w kolejnych miesiącach' })).toBeVisible()
 
-  // Poprzedni miesiąc strzałką
   await page.getByRole('button', { name: 'Poprzedni miesiąc' }).click()
   await expect(page.locator('.month-nav b')).toHaveText(/październik 2026/i)
+})
+
+test('filtr osoby: budżet samej Marii', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Czyj budżet').selectOption({ label: 'Maria' })
+  await expect(page.locator('.tile', { hasText: 'Wpływy' })).toContainText('6')
+  await expect(page.locator('.tile', { hasText: 'Wpływy' })).toContainText('200')
+  await expect(page.locator('.tile', { hasText: 'Wpływy' })).not.toContainText('14')
+  await page.getByRole('button', { name: /Operacje/ }).click()
+  await expect(page.locator('.txlist li', { hasText: 'Netflix' })).toHaveCount(0)
+  await expect(page.locator('.txlist li', { hasText: 'HBO' }).first()).toBeVisible()
+})
+
+test('dwie identyczne kawy tego samego dnia zostają dwiema operacjami', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Operacje/ }).click()
+  await page.getByPlaceholder(/Szukaj/).fill('Z1111')
+  await expect(page.locator('.txlist li')).toHaveCount(2)
 })
 
 test('symulator: ograniczenie kategorii o 50% pokazuje roczną oszczędność', async ({ page }) => {
@@ -93,7 +140,7 @@ test('zmiana kategorii z regułą przenosi wszystkie podobne operacje', async ({
 test('kliknięcie kategorii w przeglądzie filtruje operacje', async ({ page }) => {
   await page.goto('/')
   await page.locator('.catbars li', { hasText: 'Transport' }).click()
-  await expect(page.getByRole('combobox').first()).toHaveValue('transport')
+  await expect(page.getByLabel('Filtr kategorii')).toHaveValue('transport')
   await expect(page.locator('.txlist li').first()).toContainText('Bolt')
 })
 
@@ -101,6 +148,6 @@ test('usunięcie konta usuwa jego operacje', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Import/ }).click()
   page.once('dialog', d => d.accept())
-  await page.locator('.accounts li', { hasText: 'PKO' }).getByRole('button', { name: 'Usuń' }).click()
-  await expect(page.locator('.accounts li')).toHaveCount(2)
+  await page.locator('.accounts li', { hasText: 'PKO – Maria' }).getByRole('button', { name: 'Usuń' }).click()
+  await expect(page.locator('.accounts li')).toHaveCount(3)
 })

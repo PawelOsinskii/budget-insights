@@ -4,10 +4,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api;
 
-public record ImportResponse(int Added, int Duplicates, int Transfers, IReadOnlyList<string> Errors, CsvPreview? NeedsMapping);
+public record ImportResponse(int Added, int Duplicates, int Transfers, IReadOnlyList<string> Errors, CsvPreview? NeedsMapping,
+    int TooOld = 0, DateOnly? Cutoff = null);
+public record PersonInput(Guid? Id, string Name);
+public record HouseholdInput(HouseholdMode Mode, int YearsLimit, IReadOnlyList<PersonInput> People);
+public record HouseholdDto(bool Configured, HouseholdMode Mode, int YearsLimit, IReadOnlyList<Person> People, DateOnly Cutoff);
 public record CategoryChange(string CategoryId, string? RulePhrase);
 public record RuleInput(string Phrase, string CategoryId);
-public record AccountInfo(string Account, int Count, DateOnly From, DateOnly To);
+public record AccountInfo(string Account, int Count, DateOnly From, DateOnly To, Guid? PersonId = null, string? PersonName = null);
 public record MonthView(MonthSummary Summary, IReadOnlyList<Insight> Insights, IReadOnlyList<Subscription> Subscriptions,
     IReadOnlyList<MonthTrend> Trend, IReadOnlyList<CategoryAverage> Averages);
 public record CategoryAverage(string CategoryId, string Name, string Icon, decimal MonthlyAverage, bool Essential);
@@ -24,13 +28,60 @@ public static class Endpoints
 
         api.MapGet("/categories", () => Categories.All);
 
+        api.MapGet("/household", async (Db db, TimeProvider clock) =>
+        {
+            var h = await db.HouseholdAsync();
+            var today = Today(clock);
+            return h is null
+                ? new HouseholdDto(false, HouseholdMode.Single, Household.DefaultYears, [], today.AddYears(-Household.DefaultYears))
+                : new HouseholdDto(true, h.Mode, h.YearsLimit, h.People, h.Cutoff(today));
+        });
+
+        api.MapPut("/household", async (HouseholdInput input, Db db, TimeProvider clock) =>
+        {
+            var people = input.People.Select(p => new Person(p.Id ?? Guid.NewGuid(), p.Name?.Trim() ?? "")).ToList();
+            var h = new Household { Mode = input.Mode, YearsLimit = input.YearsLimit, People = people };
+            var errors = h.Validate();
+            if (errors.Count > 0) return Results.BadRequest(new { error = string.Join(" ", errors) });
+            var removed = (await db.People.ToListAsync()).Where(old => people.All(p => p.Id != old.Id)).ToList();
+            var used = await db.Accounts.Where(a => a.PersonId != null).Select(a => a.PersonId).ToListAsync();
+            var blocked = removed.FirstOrDefault(r => used.Contains(r.Id));
+            if (blocked is not null) return Results.BadRequest(new { error = $"Osoba „{blocked.Name}” ma wczytane konta – najpierw usuń jej konta w zakładce Import." });
+
+            var row = await db.Households.FirstOrDefaultAsync();
+            if (row is null) db.Households.Add(row = new HouseholdRow());
+            row.Mode = h.Mode;
+            row.YearsLimit = h.YearsLimit;
+            db.People.RemoveRange(removed);
+            for (var i = 0; i < people.Count; i++)
+            {
+                var existing = await db.People.FindAsync(people[i].Id);
+                if (existing is null) db.People.Add(new PersonRow { Id = people[i].Id, Name = people[i].Name, Order = i });
+                else { existing.Name = people[i].Name; existing.Order = i; }
+            }
+            await db.SaveChangesAsync();
+            // Starsze niż nowy limit – usuwamy, żeby baza nie rosła ponad wybrany zakres
+            var cutoff = h.Cutoff(Today(clock));
+            var removedOld = await db.Transactions.Where(t => t.Date < cutoff).ExecuteDeleteAsync();
+            return Results.Ok(new { removedOld });
+        });
+
         api.MapGet("/accounts", async (Db db) =>
-            (await db.Transactions.AsNoTracking().GroupBy(t => t.Account)
-                .Select(g => new { g.Key, Count = g.Count(), From = g.Min(t => t.Date), To = g.Max(t => t.Date) }).ToListAsync())
-            .Select(a => new AccountInfo(a.Key, a.Count, a.From, a.To)).OrderBy(a => a.Account));
+        {
+            var owners = await db.OwnersAsync();
+            var people = (await db.HouseholdAsync())?.People ?? [];
+            return (await db.Transactions.AsNoTracking().GroupBy(t => t.Account)
+                    .Select(g => new { g.Key, Count = g.Count(), From = g.Min(t => t.Date), To = g.Max(t => t.Date) }).ToListAsync())
+                .Select(a =>
+                {
+                    var pid = owners.GetValueOrDefault(a.Key);
+                    return new AccountInfo(a.Key, a.Count, a.From, a.To, pid, people.FirstOrDefault(p => p.Id == pid)?.Name);
+                })
+                .OrderBy(a => a.PersonName).ThenBy(a => a.Account);
+        });
 
         // Import: PDF albo CSV (rozpoznane po zawartości). CSV bez rozpoznanych kolumn → podgląd do ręcznego wskazania.
-        api.MapPost("/import", async (HttpRequest req, Db db) =>
+        api.MapPost("/import", async (HttpRequest req, Db db, TimeProvider clock) =>
         {
             if (!req.HasFormContentType) return Results.BadRequest(new { error = "Wyślij plik w formularzu." });
             var form = await req.ReadFormAsync();
@@ -40,6 +91,21 @@ public static class Endpoints
             if (file.Length > MaxFileBytes) return Results.BadRequest(new { error = "Plik jest za duży (najwyżej 10 MB)." });
             if (account.Length == 0) return Results.BadRequest(new { error = "Podaj nazwę konta, np. „mBank – osobiste”." });
             if (account.Length > 60) return Results.BadRequest(new { error = "Nazwa konta może mieć najwyżej 60 znaków." });
+            var household = await db.HouseholdAsync();
+            if (household is null) return Results.BadRequest(new { error = "Najpierw wybierz, czy budżet jest dla jednej osoby, czy dla rodziny." });
+            Guid? personId = null;
+            if (household.Mode == HouseholdMode.Family)
+            {
+                if (!Guid.TryParse(form["personId"], out var pid) || household.People.All(p => p.Id != pid))
+                    return Results.BadRequest(new { error = "Wybierz, czyje to konto." });
+                personId = pid;
+            }
+            var accountRow = await db.Accounts.FindAsync(account);
+            if (accountRow is not null && accountRow.PersonId != personId)
+            {
+                var owner = household.People.FirstOrDefault(p => p.Id == accountRow.PersonId)?.Name ?? "inna osoba";
+                return Results.BadRequest(new { error = $"Konto „{account}” należy do: {owner}. Wybierz tę osobę albo inną nazwę konta." });
+            }
 
             using var ms = new MemoryStream();
             await file.CopyToAsync(ms);
@@ -64,50 +130,69 @@ public static class Endpoints
             if (parsed.Transactions.Count == 0 && parsed.Errors.Count == 0)
                 return Results.BadRequest(new { error = "Nie znaleziono żadnych operacji w pliku." });
 
-            var existing = (await db.AllAsync()).Select(CsvImport.Key).ToHashSet();
-            var fresh = parsed.Transactions.Where(t => existing.Add(CsvImport.Key(t))).ToList();
-            db.Transactions.AddRange(fresh);
+            var cutoff = household.Cutoff(Today(clock));
+            var plan = ImportFilter.Plan(parsed.Transactions, (await db.AllAsync()).Where(t => t.Account == account), cutoff);
+            if (accountRow is null) db.Accounts.Add(new AccountRow { Name = account, PersonId = personId });
+            db.Transactions.AddRange(plan.ToAdd);
             await db.SaveChangesAsync();
             var transfers = await Recalculate(db);
-            return Results.Ok(new ImportResponse(fresh.Count, parsed.Transactions.Count - fresh.Count, transfers, parsed.Errors, null));
+            return Results.Ok(new ImportResponse(plan.ToAdd.Count, plan.Duplicates, transfers, parsed.Errors, null, plan.TooOld, cutoff));
         }).DisableAntiforgery();
 
-        // Przykładowe dane (osoba fikcyjna) – do wypróbowania aplikacji bez własnych wyciągów. Tylko przy pustej bazie.
-        api.MapPost("/demo", async (Db db) =>
+        // Przykładowe dane (fikcyjna rodzina, ostatnie 23 miesiące) – do wypróbowania aplikacji. Tylko przy pustej bazie.
+        api.MapPost("/demo", async (Db db, TimeProvider clock) =>
         {
             if (await db.Transactions.AnyAsync()) return Results.BadRequest(new { error = "Przykładowe dane można wczytać tylko do pustej bazy." });
-            var mbank = Samples.SampleStatements.MBankCsv();
-            var revolut = Samples.SampleStatements.RevolutCsv();
-            db.Transactions.AddRange(CsvImport.Read(mbank, CsvImport.Preview(mbank).Guess!, "mBank (przykład)").Transactions);
-            db.Transactions.AddRange(CsvImport.Read(revolut, CsvImport.Preview(revolut).Guess!, "Revolut (przykład)").Transactions);
-            db.Transactions.AddRange(PdfStatement.Read(PdfText.Lines(Samples.SampleStatements.PkoPdf()), "PKO (przykład)").Transactions);
+            var today = Today(clock);
+            var family = new Samples.SampleFamily(today.AddMonths(-1), 23);
+            db.People.RemoveRange(db.People);
+            db.Households.RemoveRange(db.Households);
+            db.Accounts.RemoveRange(db.Accounts);
+            var jan = new PersonRow { Name = Samples.SampleFamily.Jan, Order = 0 };
+            var maria = new PersonRow { Name = Samples.SampleFamily.Maria, Order = 1 };
+            db.People.AddRange(jan, maria);
+            db.Households.Add(new HouseholdRow { Mode = HouseholdMode.Family, YearsLimit = Household.DefaultYears });
+            foreach (var (account, owner) in Samples.SampleFamily.Owners)
+                db.Accounts.Add(new AccountRow { Name = account, PersonId = owner == Samples.SampleFamily.Jan ? jan.Id : maria.Id });
+            var mbank = family.MBankCsv();
+            var revolut = family.RevolutCsv();
+            var millennium = family.MillenniumCsv();
+            db.Transactions.AddRange(CsvImport.Read(mbank, CsvImport.Preview(mbank).Guess!, Samples.SampleFamily.MBank).Transactions);
+            db.Transactions.AddRange(CsvImport.Read(revolut, CsvImport.Preview(revolut).Guess!, Samples.SampleFamily.Revolut).Transactions);
+            db.Transactions.AddRange(CsvImport.Read(millennium, CsvImport.Preview(millennium).Guess!, Samples.SampleFamily.Millennium).Transactions);
+            db.Transactions.AddRange(PdfStatement.Read(PdfText.Lines(family.PkoPdf()), Samples.SampleFamily.Pko).Transactions);
             await db.SaveChangesAsync();
             await Recalculate(db);
             return Results.Ok(new { added = await db.Transactions.CountAsync() });
         });
 
-        // Przykładowe pliki wyciągów do pobrania (żeby zobaczyć, jak wygląda obsługiwany format).
-        api.MapGet("/samples/{name}", (string name) => name switch
+        // Przykładowe pliki wyciągów do pobrania (żeby zobaczyć obsługiwane formaty).
+        api.MapGet("/samples/{name}", (string name) =>
         {
-            "mbank.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(Samples.SampleStatements.MBankCsv()), "text/csv", "mbank-przyklad.csv"),
-            "revolut.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(Samples.SampleStatements.RevolutCsv()), "text/csv", "revolut-przyklad.csv"),
-            "pko.pdf" => Results.File(Samples.SampleStatements.PkoPdf(), "application/pdf", "pko-przyklad.pdf"),
-            _ => Results.NotFound(),
+            var f = Samples.SampleFamily.Default;
+            return name switch
+            {
+                "mbank.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(f.MBankCsv()), "text/csv", "mbank-jan.csv"),
+                "revolut.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(f.RevolutCsv()), "text/csv", "revolut-jan.csv"),
+                "millennium.csv" => Results.File(System.Text.Encoding.UTF8.GetBytes(f.MillenniumCsv()), "text/csv", "millennium-maria.csv"),
+                "pko.pdf" => Results.File(f.PkoPdf(), "application/pdf", "pko-maria.pdf"),
+                _ => Results.NotFound(),
+            };
         });
 
-        api.MapGet("/months", async (Db db) => Budget.Trend(await db.AllAsync()));
+        api.MapGet("/months", async (Guid? person, Db db) => Budget.Trend(await Scope(db, person)));
 
-        api.MapGet("/months/{year:int}/{month:int}", async (int year, int month, Db db) =>
+        api.MapGet("/months/{year:int}/{month:int}", async (int year, int month, Guid? person, Db db) =>
         {
             if (month is < 1 or > 12) return Results.BadRequest(new { error = "Niepoprawny miesiąc." });
-            var all = await db.AllAsync();
+            var all = await Scope(db, person);
             return Results.Ok(new MonthView(Budget.Month(all, year, month), Insights.For(all, year, month), Insights.Subscriptions(all),
                 Budget.Trend(all), Averages(all)));
         });
 
-        api.MapGet("/transactions", async (int? year, int? month, string? category, string? q, Db db) =>
+        api.MapGet("/transactions", async (int? year, int? month, string? category, string? q, Guid? person, Db db) =>
         {
-            IEnumerable<Transaction> list = await db.AllAsync();
+            IEnumerable<Transaction> list = await Scope(db, person);
             if (year is not null) list = list.Where(t => t.Date.Year == year);
             if (month is not null) list = list.Where(t => t.Date.Month == month);
             if (!string.IsNullOrWhiteSpace(category)) list = list.Where(t => t.CategoryId == category);
@@ -166,17 +251,29 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/savings", async (string category, decimal percent, Db db) =>
+        api.MapGet("/savings", async (string category, decimal percent, Guid? person, Db db) =>
             percent is < 0 or > 100 ? Results.BadRequest(new { error = "Procent od 0 do 100." })
-                : Results.Ok(new { yearly = Insights.YearlySaving(await db.AllAsync(), category, percent) }));
+                : Results.Ok(new { yearly = Insights.YearlySaving(await Scope(db, person), category, percent) }));
 
         // Usunięcie danych konta (np. błędnie wgrany wyciąg) albo wszystkiego.
         api.MapDelete("/accounts/{account}", async (string account, Db db) =>
         {
             var removed = await db.Transactions.Where(t => t.Account == account).ExecuteDeleteAsync();
+            await db.Accounts.Where(a => a.Name == account).ExecuteDeleteAsync();
             await Recalculate(db);
             return Results.Ok(new { removed });
         });
+    }
+
+    static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    /// <summary>Operacje całej rodziny albo jednej osoby (po właścicielach kont). Przelewy wewnętrzne są już oznaczone.</summary>
+    static async Task<List<Transaction>> Scope(Db db, Guid? person)
+    {
+        var all = await db.AllAsync();
+        if (person is null) return all;
+        var owners = await db.OwnersAsync();
+        return all.Where(t => owners.GetValueOrDefault(t.Account) == person).ToList();
     }
 
     static TxDto Dto(Transaction t) => new(t.Id, t.Date, t.Amount, t.Currency, t.Description, t.Counterparty, t.Account,
