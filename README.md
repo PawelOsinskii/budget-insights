@@ -59,7 +59,7 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
 
 | Transactions | Import | Dark mode |
 |---|---|---|
-| <img src="docs/screenshots/phone-ops.png" width="260" alt="Transactions with category change" /> | <img src="docs/screenshots/phone-import.png" width="260" alt="Import screen" /> | <img src="docs/screenshots/overview-dark.png" width="360" alt="Overview in dark mode" /> |
+| <img src="docs/screenshots/phone-questions.png" width="260" alt="To explain: recurring cash and BLIK questions" /> | <img src="docs/screenshots/phone-setup.png" width="260" alt="Family setup" /> | <img src="docs/screenshots/stats.png" width="360" alt="Statistics: anomalies, heatmap, savings plan" /> |
 
 ## Testing – the part I care about most
 
