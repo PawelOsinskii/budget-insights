@@ -106,11 +106,14 @@ public static class Categorizer
     /// </summary>
     static bool Matches(string text, string phrase)
     {
-        if (text.Contains(Phrase(phrase))) return true;
-        if (phrase.StartsWith(' ') || phrase.EndsWith(' ')) return false;
-        var words = Categories.Normalize(phrase).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.Length > 1 && words.All(w => text.Contains(' ' + w + ' '));
+        var (whole, words) = Prepared.GetOrAdd(phrase, p => (Phrase(p),
+            p.StartsWith(' ') || p.EndsWith(' ') ? [] : Categories.Normalize(p).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => ' ' + w + ' ').ToArray()));
+        if (text.Contains(whole, StringComparison.Ordinal)) return true;
+        return words.Length > 1 && words.All(w => text.Contains(w, StringComparison.Ordinal));
     }
+
+    /// <summary>Frazy reguł po normalizacji – liczone raz, nie przy każdej operacji.</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Whole, string[] Words)> Prepared = new();
 
     /// <summary>Fraza z zachowaniem spacji brzegowych (np. „ pub” nie łapie „republika”).</summary>
     static string Phrase(string p)

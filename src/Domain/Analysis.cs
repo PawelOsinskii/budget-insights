@@ -54,14 +54,19 @@ public static class Budget
 /// <summary>Przelewy między własnymi kontami: ta sama kwota z przeciwnym znakiem na innym koncie w ciągu 3 dni.</summary>
 public static class Transfers
 {
+    /// <summary>
+    /// Przelew własny: wydatek i wpływ na tę samą kwotę na innym koncie, najwyżej 3 dni różnicy.
+    /// Wpływy indeksowane po kwocie (kolejność jak w liście) – liniowo także przy dziesiątkach tysięcy operacji.
+    /// </summary>
     public static int Detect(IReadOnlyList<Transaction> all)
     {
         var marked = 0;
+        var incoming = all.Where(t => t.Amount > 0 && !t.IsTransfer).GroupBy(t => t.Amount).ToDictionary(g => g.Key, g => g.ToList());
         var outgoing = all.Where(t => t.Amount < 0 && !t.IsTransfer).OrderBy(t => t.Date).ToList();
         foreach (var o in outgoing)
         {
-            var pair = all.FirstOrDefault(i => !i.IsTransfer && i.Amount == -o.Amount && i.Account != o.Account
-                && Math.Abs(i.Date.DayNumber - o.Date.DayNumber) <= 3);
+            if (!incoming.TryGetValue(-o.Amount, out var candidates)) continue;
+            var pair = candidates.FirstOrDefault(i => !i.IsTransfer && i.Account != o.Account && Math.Abs(i.Date.DayNumber - o.Date.DayNumber) <= 3);
             if (pair is null) continue;
             o.IsTransfer = pair.IsTransfer = true;
             o.CategoryId = pair.CategoryId = Categories.Transfer;

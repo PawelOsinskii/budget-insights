@@ -55,7 +55,7 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
   - small purchases repeated often (e.g. 9 coffees / snacks at the same place),
   - recurring payments detected automatically (3+ consecutive months, amount within ±10%) – with a yearly total.
 - **"What if" simulator** – cut a category by X% and see what it means per year.
-- **Try it without your data** – one click loads statements of a fictional person.
+- **Try it without your data** – one click loads ~2 years of statements of a fictional family (2 people, 4 banks).
 
 | Transactions | Import | Dark mode |
 |---|---|---|
@@ -71,6 +71,7 @@ I work in QA, so this project is built test-first and every layer is covered:
 | **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional family (2 people, 4 banks, 28 months) with known totals; tests import them end to end and assert exact sums, categories and tips |
 | API | xUnit + WebApplicationFactory | Claude flow end to end (prompt without amounts → answer → preview → rules), statistics (July vacation found as anomaly, both people), savings plan choices, questions found in the family data, answers with rules applied to the next statement, splits and undo, family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
 | UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, answers questions (weekly cash → tutoring, “leave it” for BLIK), checks statistics (anomaly, heatmap, people, savings plan that survives a reload), runs the Claude flow with a pasted answer and a manual correction, checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
+| **Performance** | xUnit (`Category=Performance`) | 5 years of family data (~29 000 operations): every analysis step and every API view must stay fast – this test caught an O(n²) own-transfer matcher (1.8 s → 13 ms) |
 | CI | GitHub Actions | every push runs all of the above; the Playwright HTML report is published to [GitHub Pages](https://pawelosinskii.github.io/budget-insights/) |
 
 The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.
