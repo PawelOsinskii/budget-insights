@@ -1,0 +1,114 @@
+namespace Domain;
+
+public record Subscription(string Name, string CategoryId, decimal MonthlyAmount, decimal YearlyAmount, int Months, DateOnly LastPayment);
+public record Insight(string Kind, string Title, string Detail, decimal YearlySaving, string? CategoryId = null);
+
+/// <summary>Podpowiedzi „gdzie oszczędzić” – wszystko liczone z operacji, bez zewnętrznych usług.</summary>
+public static class Insights
+{
+    /// <summary>Kawa, przekąski – jeden zakup tańszy niż tyle zł…</summary>
+    public const decimal SmallPurchase = 40m;
+    /// <summary>…powtarzany co najmniej tyle razy w miesiącu.</summary>
+    public const int FrequentCount = 8;
+
+    /// <summary>Klucz kontrahenta: pierwsze dwa słowa bez cyfr (np. „ZABKA Z1234 WARSZAWA” → „zabka”).</summary>
+    public static string Merchant(Transaction t)
+    {
+        var words = Categories.Normalize(t.Counterparty.Length > 0 ? t.Counterparty : t.Description)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !w.Any(char.IsDigit)).Take(2);
+        return string.Join(' ', words);
+    }
+
+    /// <summary>
+    /// Subskrypcje: ten sam kontrahent co miesiąc (co najmniej 3 kolejne miesiące), kwota różni się najwyżej o 10%.
+    /// </summary>
+    public static IReadOnlyList<Subscription> Subscriptions(IEnumerable<Transaction> all)
+    {
+        var result = new List<Subscription>();
+        foreach (var g in all.Where(t => t.IsExpense).GroupBy(Merchant).Where(g => g.Key.Length > 0))
+        {
+            var byMonth = g.GroupBy(t => t.Date.Year * 12 + t.Date.Month - 1)
+                .Select(m => (Index: m.Key, Amount: -m.Sum(t => t.Amount), Count: m.Count(), Last: m.Max(t => t.Date)))
+                .OrderBy(m => m.Index).ToList();
+            if (byMonth.Any(m => m.Count > 2)) continue;   // częste zakupy, nie abonament
+            var run = LongestRun(byMonth.Select(m => m.Index).ToList());
+            if (run.Count < 3) continue;
+            var amounts = byMonth.Where(m => run.Contains(m.Index)).Select(m => m.Amount).ToList();
+            var avg = amounts.Average();
+            if (amounts.Any(a => Math.Abs(a - avg) > avg * 0.10m)) continue;
+            var last = g.OrderBy(t => t.Date).Last();
+            var monthly = Math.Round(amounts.Last(), 2);
+            result.Add(new Subscription(Display(last), last.CategoryId ?? Categories.Other, monthly, monthly * 12, run.Count, last.Date));
+        }
+        return result.OrderByDescending(s => s.MonthlyAmount).ToList();
+    }
+
+    static List<int> LongestRun(List<int> months)
+    {
+        var best = new List<int>();
+        var cur = new List<int>();
+        foreach (var m in months)
+        {
+            if (cur.Count > 0 && m != cur[^1] + 1) cur = [];
+            cur.Add(m);
+            if (cur.Count > best.Count) best = [.. cur];
+        }
+        return best;
+    }
+
+    static string Display(Transaction t)
+    {
+        var s = (t.Counterparty.Length > 0 ? t.Counterparty : t.Description).Trim();
+        return s.Length > 40 ? s[..40] : s;
+    }
+
+    /// <summary>Podpowiedzi dla wybranego miesiąca (porównanie ze średnią z 3 poprzednich).</summary>
+    public static IReadOnlyList<Insight> For(IReadOnlyList<Transaction> all, int year, int month)
+    {
+        var list = new List<Insight>();
+        var monthTx = all.Where(t => t.Date.Year == year && t.Date.Month == month && t.IsExpense).ToList();
+
+        // 1. Drobne, częste zakupy u jednego kontrahenta
+        foreach (var g in monthTx.Where(t => -t.Amount < SmallPurchase).GroupBy(Merchant).Where(g => g.Key.Length > 0 && g.Count() >= FrequentCount))
+        {
+            var sum = -g.Sum(t => t.Amount);
+            list.Add(new Insight("small", $"{Display(g.First())}: {g.Count()} razy w miesiącu",
+                $"Razem {Money(sum)}. Połowa mniej to ok. {Money(sum / 2 * 12)} rocznie.", Math.Round(sum / 2 * 12, 0), g.First().CategoryId));
+        }
+
+        // 2. Kategorie, które urosły względem średniej z 3 poprzednich miesięcy (bez wydatków koniecznych)
+        var current = Budget.Month(all, year, month);
+        var previous = Enumerable.Range(1, 3).Select(i => new DateOnly(year, month, 1).AddMonths(-i))
+            .Select(d => Budget.Month(all, d.Year, d.Month)).Where(s => s.Expenses > 0).ToList();
+        if (previous.Count > 0)
+            foreach (var c in current.Categories.Where(c => !Categories.Get(c.CategoryId).Essential))
+            {
+                var avg = previous.Average(p => p.Categories.FirstOrDefault(x => x.CategoryId == c.CategoryId)?.Amount ?? 0);
+                var diff = c.Amount - avg;
+                if (diff < 100 || (avg > 0 && diff / avg < 0.3m)) continue;
+                var pct = avg == 0 ? "nowa kategoria" : $"+{diff / avg:P0} względem średniej";
+                list.Add(new Insight("growth", $"{c.Icon} {c.Name}: {Money(c.Amount)} ({pct})",
+                    $"Średnio wydajesz tu {Money(avg)} miesięcznie. Powrót do średniej to {Money(diff * 12)} rocznie.", Math.Round(diff * 12, 0), c.CategoryId));
+            }
+
+        // 3. Subskrypcje
+        var subs = Subscriptions(all).Where(s => s.LastPayment >= new DateOnly(year, month, 1).AddMonths(-1)).ToList();
+        if (subs.Count > 0)
+            list.Add(new Insight("subscriptions", $"🔁 {subs.Count} stałych płatności: {Money(subs.Sum(s => s.MonthlyAmount))} miesięcznie",
+                $"To {Money(subs.Sum(s => s.YearlyAmount))} rocznie. Sprawdź, z których naprawdę korzystasz: {string.Join(", ", subs.Take(5).Select(s => s.Name))}.",
+                Math.Round(subs.Min(s => s.YearlyAmount), 0)));
+
+        return list.OrderByDescending(i => i.YearlySaving).ToList();
+    }
+
+    /// <summary>Symulacja: ile zostaje rocznie przy ograniczeniu kategorii o podany procent (na podstawie średniej miesięcznej).</summary>
+    public static decimal YearlySaving(IReadOnlyList<Transaction> all, string categoryId, decimal percent)
+    {
+        var months = Budget.Months(all);
+        if (months.Count == 0) return 0;
+        var total = -all.Where(t => t.IsExpense && t.CategoryId == categoryId).Sum(t => t.Amount);
+        return Math.Round(total / months.Count * 12 * percent / 100, 2);
+    }
+
+    public static string Money(decimal v) => v.ToString("#,##0.00", new System.Globalization.CultureInfo("pl-PL")) + " zł";
+}

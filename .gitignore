@@ -1,0 +1,14 @@
+bin/
+obj/
+node_modules/
+dist/
+.idea/
+.vs/
+*.user
+# Twoje prawdziwe wyciągi i baza – nigdy do repozytorium
+dane-prywatne/
+*.db
+*.db-shm
+*.db-wal
+test-results/
+playwright-report/

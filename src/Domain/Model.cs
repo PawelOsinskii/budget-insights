@@ -1,0 +1,29 @@
+namespace Domain;
+
+/// <summary>Jedna operacja z wyciągu. Kwota ujemna – wydatek, dodatnia – wpływ.</summary>
+public class Transaction
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public DateOnly Date { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "PLN";
+    public string Description { get; set; } = "";
+    public string Counterparty { get; set; } = "";
+    /// <summary>Konto / bank, z którego pochodzi wyciąg (np. „mBank – konto osobiste”).</summary>
+    public string Account { get; set; } = "";
+    public string? CategoryId { get; set; }
+    /// <summary>Kategoria ustawiona ręcznie – reguły jej nie nadpisują.</summary>
+    public bool CategoryManual { get; set; }
+    /// <summary>Przelew między własnymi kontami – nie liczy się do wpływów ani wydatków.</summary>
+    public bool IsTransfer { get; set; }
+
+    public bool IsExpense => Amount < 0 && !IsTransfer;
+    public bool IsIncome => Amount > 0 && !IsTransfer;
+    /// <summary>Tekst, po którym działają reguły i rozpoznawanie kontrahenta.</summary>
+    public string Text => $"{Counterparty} {Description}".Trim();
+}
+
+public record Category(string Id, string Name, string Icon, bool Income = false, bool Essential = false);
+
+/// <summary>Reguła: jeśli tekst operacji zawiera frazę, ustaw kategorię.</summary>
+public record CategoryRule(string Phrase, string CategoryId);
