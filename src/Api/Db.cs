@@ -8,6 +8,23 @@ public class RuleRow
     public int Id { get; set; }
     public string Phrase { get; set; } = "";
     public string CategoryId { get; set; } = "";
+    /// <summary>Tylko operacje na tę kwotę (np. 200 zł gotówki co tydzień = korepetycje).</summary>
+    public decimal? Amount { get; set; }
+}
+
+/// <summary>Część podzielonej operacji.</summary>
+public class SplitRow
+{
+    public int Id { get; set; }
+    public Guid TransactionId { get; set; }
+    public string CategoryId { get; set; } = "";
+    public decimal Amount { get; set; }
+}
+
+/// <summary>Pytanie z „Do wyjaśnienia”, na które odpowiedziano „Zostaw tak”.</summary>
+public class DismissedRow
+{
+    public string Key { get; set; } = "";
 }
 
 /// <summary>Ustawienia budżetu (jeden wiersz, Id = 1).</summary>
@@ -39,6 +56,8 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
     public DbSet<HouseholdRow> Households => Set<HouseholdRow>();
     public DbSet<PersonRow> People => Set<PersonRow>();
     public DbSet<AccountRow> Accounts => Set<AccountRow>();
+    public DbSet<SplitRow> Splits => Set<SplitRow>();
+    public DbSet<DismissedRow> Dismissed => Set<DismissedRow>();
 
     public async Task<Household?> HouseholdAsync()
     {
@@ -65,6 +84,9 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
         });
         b.Entity<HouseholdRow>().Property(x => x.Mode).HasConversion<string>();
         b.Entity<AccountRow>().HasKey(x => x.Name);
+        b.Entity<DismissedRow>().HasKey(x => x.Key);
+        b.Entity<SplitRow>(e => { e.Property(x => x.Amount).HasConversion<double>(); e.HasIndex(x => x.TransactionId); });
+        b.Entity<RuleRow>().Property(x => x.Amount).HasConversion<double?>();
     }
 
     public async Task<List<Transaction>> AllAsync()
@@ -75,5 +97,9 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
     }
 
     public async Task<IReadOnlyList<CategoryRule>> UserRulesAsync() =>
-        await Rules.AsNoTracking().Select(r => new CategoryRule(r.Phrase, r.CategoryId)).ToListAsync();
+        (await Rules.AsNoTracking().ToListAsync()).Select(r => new CategoryRule(r.Phrase, r.CategoryId, r.Amount)).ToList();
+
+    public async Task<Dictionary<Guid, IReadOnlyList<SplitPart>>> SplitsAsync() =>
+        (await Splits.AsNoTracking().ToListAsync()).GroupBy(s => s.TransactionId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<SplitPart>)g.OrderBy(s => s.Id).Select(s => new SplitPart(s.CategoryId, Math.Round(s.Amount, 2))).ToList());
 }

@@ -15,7 +15,7 @@ public static class Insights
     public static string Merchant(Transaction t)
     {
         var words = Categories.Normalize(t.Counterparty.Length > 0 ? t.Counterparty : t.Description)
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !w.Any(char.IsDigit)).Take(2);
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !w.Any(char.IsDigit) && !Noise.Contains(w)).Take(2);
         return string.Join(' ', words);
     }
 
@@ -56,7 +56,9 @@ public static class Insights
         return best;
     }
 
-    static readonly HashSet<string> Noise = ["platnosc", "płatność", "karta", "karty", "kartą", "przelew", "zakup", "transakcja", "blik", "card", "payment", "sp", "z", "o", "o.o.", "sa", "s.a."];
+    /// <summary>Słowa opisujące rodzaj operacji, nie kontrahenta („PRZELEW NA TELEFON BLIK ANNA NOWAK” → „Anna Nowak”).</summary>
+    static readonly HashSet<string> Noise = ["platnosc", "płatność", "karta", "karty", "kartą", "przelew", "zakup", "transakcja", "blik", "card", "payment",
+        "sp", "z", "o", "o.o.", "sa", "s.a.", "na", "do", "w", "telefon", "wyplata", "wypłata", "bankomatu", "uznanie", "obciazenie", "obciążenie", "internecie"];
 
     /// <summary>Czytelna nazwa: słowa bez cyfr i bez szumu („ZABKA Z8237 WARSZAWA PLATNOSC KARTA” → „Zabka Warszawa”).</summary>
     public static string Display(Transaction t)

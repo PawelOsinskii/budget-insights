@@ -8,6 +8,7 @@ public static class Categories
     public const string Other = "other";
     public const string Income = "income";
     public const string Transfer = "transfer";
+    public const string Cash = "cash";
 
     /// <summary>Kategorie wbudowane. Essential – wydatki trudne do ograniczenia (podpowiedzi oszczędzania je pomijają).</summary>
     public static readonly IReadOnlyList<Category> All =
@@ -25,6 +26,11 @@ public static class Categories
         new("shopping", "Zakupy i ubrania", "🛍️"),
         new("travel", "Podróże", "✈️"),
         new("gifts", "Prezenty", "🎁"),
+        new("education", "Edukacja i korepetycje", "📚"),
+        new("kids", "Dzieci", "🧸"),
+        new("pets", "Zwierzęta", "🐾"),
+        new("loans", "Kredyty i raty", "🏦", Essential: true),
+        new("savings", "Oszczędności i inwestycje", "🐷", Essential: true),
         new("cash", "Wypłaty gotówki", "💵"),
         new(Other, "Inne", "❔"),
         new(Income, "Wpływy", "💰", Income: true),
@@ -48,6 +54,11 @@ public static class Categories
         .. Rules("health", "apteka", "rossmann", "hebe", "lux med", "luxmed", "medicover", "enel-med", "dentyst", "fryzjer", "barber"),
         .. Rules("shopping", "allegro", "zalando", "amazon", "temu", "aliexpress", "shein", "reserved", "h&m", "zara", "cropp", "sinsay", "media expert", "rtv euro agd", "x-kom", "empik", "smyk"),
         .. Rules("travel", "booking.com", "airbnb", "ryanair", "wizz", "lot.com", "hotel", "hostel", "lotnisko"),
+        .. Rules("education", "korepetycje", "szkola jezykowa", "kurs ", "udemy", "czesne", "uczelnia"),
+        .. Rules("kids", "przedszkole", "zlobek", "zajecia dodatkowe", "kieszonkowe"),
+        .. Rules("pets", "weterynarz", "zooplus", "maxi zoo", "kakadu"),
+        .. Rules("loans", "splata raty", "rata kredytu", "kredyt hipoteczny", "leasing"),
+        .. Rules("savings", "lokata", "konto oszczednosciowe", "ppk", "obligacje", "xtb", "inwestycje"),
         .. Rules("cash", "wyplata z bankomatu", "wypłata z bankomatu", "bankomat", "atm"),
         .. Rules(Income, "wynagrodzenie", "pensja", "premia", "zwrot podatku"),
     ];
@@ -79,14 +90,15 @@ public static class Categorizer
     {
         if (t.IsTransfer) return Categories.Transfer;
         var text = Categories.Normalize(t.Text);
-        var match = Best(text, userRules) ?? Best(text, Categories.DefaultRules);
+        var match = Best(text, t.Amount, userRules) ?? Best(text, t.Amount, Categories.DefaultRules);
         if (match is not null) return match.CategoryId;
         return t.Amount > 0 ? Categories.Income : Categories.Other;
     }
 
-    static CategoryRule? Best(string text, IReadOnlyList<CategoryRule> rules) =>
-        rules.Where(r => r.Phrase.Trim().Length > 0 && text.Contains(Phrase(r.Phrase)))
-            .OrderByDescending(r => r.Phrase.Trim().Length).FirstOrDefault();
+    /// <summary>Reguły z kwotą (dokładniejsze) przed regułami bez kwoty, potem najdłuższa fraza.</summary>
+    static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules) =>
+        rules.Where(r => r.Phrase.Trim().Length > 0 && text.Contains(Phrase(r.Phrase)) && (r.Amount is null || r.Amount == Math.Abs(amount)))
+            .OrderByDescending(r => r.Amount is not null).ThenByDescending(r => r.Phrase.Trim().Length).FirstOrDefault();
 
     /// <summary>Fraza z zachowaniem spacji brzegowych (np. „ pub” nie łapie „republika”).</summary>
     static string Phrase(string p)

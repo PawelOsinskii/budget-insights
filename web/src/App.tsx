@@ -3,12 +3,13 @@ import { api, setScopePerson } from './api'
 import { monthName } from './format'
 import { ImportView, Rules } from './ImportView'
 import { Overview } from './Overview'
+import { Questions } from './Questions'
 import { Setup } from './Setup'
 import { Transactions } from './Transactions'
 import type { Category, Household, MonthTrend } from './types'
 
-type Tab = 'overview' | 'transactions' | 'import' | 'rules' | 'settings'
-const TABS: [Tab, string][] = [['overview', '📊 Przegląd'], ['transactions', '🧾 Operacje'], ['import', '📥 Import'], ['rules', '🏷️ Reguły'], ['settings', '⚙️ Ustawienia']]
+type Tab = 'overview' | 'questions' | 'transactions' | 'import' | 'rules' | 'settings'
+const TABS: [Tab, string][] = [['overview', '📊 Przegląd'], ['questions', '❓ Do wyjaśnienia'], ['transactions', '🧾 Operacje'], ['import', '📥 Import'], ['rules', '🏷️ Reguły'], ['settings', '⚙️ Ustawienia']]
 
 export default function App() {
   const [months, setMonths] = useState<MonthTrend[] | null>(null)
@@ -19,11 +20,13 @@ export default function App() {
   const [version, setVersion] = useState(0)
   const [household, setHousehold] = useState<Household | null>(null)
   const [person, setPerson] = useState('')
+  const [open, setOpen] = useState(0)
 
   useEffect(() => { api.categories().then(setCategories) }, [])
   useEffect(() => { api.household().then(setHousehold) }, [version])
   // Ustawiane w trakcie renderowania: efekty dzieci (Przegląd, Operacje) uruchamiają się przed efektami rodzica
   setScopePerson(person || null)
+  useEffect(() => { api.questions().then(q => setOpen(q.length)) }, [version, person])
   useEffect(() => {
     api.months().then(list => {
       setMonths(list)
@@ -60,10 +63,11 @@ export default function App() {
         </select>}
       </header>
       <nav className="tabs">{TABS.map(([t, label]) =>
-        <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{label}</button>)}</nav>
+        <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{label}{t === 'questions' && open > 0 && <span className="badge">{open}</span>}</button>)}</nav>
       <main>
         {tab === 'overview' && (sel ? <Overview key={view} year={sel.y} month={sel.m} onPickMonth={(y, m) => setSel({ y, m })}
           onCategory={c => { setCategory(c); setTab('transactions') }} /> : <p className="muted">Najpierw wczytaj wyciąg w zakładce Import.</p>)}
+        {tab === 'questions' && <Questions key={person} categories={categories} onChanged={() => setVersion(v => v + 1)} />}
         {tab === 'transactions' && sel && <Transactions key={view} year={sel.y} month={sel.m} categories={categories} category={category} setCategory={setCategory} />}
         {tab === 'import' && <ImportView household={household} onDone={() => setVersion(v => v + 1)} />}
         {tab === 'rules' && <Rules categories={categories} />}

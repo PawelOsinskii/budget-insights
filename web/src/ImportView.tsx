@@ -61,7 +61,7 @@ export function ImportView({ household, onDone }: { household: Household; onDone
           </select>
         </label>}
         <label className="drop">
-          <input type="file" multiple accept=".pdf,.csv,.txt" onChange={e => setFiles(Array.from(e.target.files ?? []))} />
+          <input type="file" multiple accept=".pdf,.csv,.txt" disabled={busy} onChange={e => setFiles(Array.from(e.target.files ?? []))} />
           {files.length ? files.map(f => f.name).join(', ') : 'Wybierz pliki PDF / CSV (można kilka naraz)'}
         </label>
         <button className="primary" disabled={busy || !files.length || !account.trim() || (family && !personId)} onClick={() => upload(files)}>{busy ? 'Wczytywanie…' : 'Wczytaj'}</button>
@@ -146,7 +146,7 @@ export function Rules({ categories }: { categories: Category[] }) {
       {error && <p className="error">{error}</p>}
       {rules.length === 0 ? <p className="muted">Brak własnych reguł.</p> :
         <ul className="accounts">{rules.map(r => <li key={r.id}>
-          <span>„{r.phrase}” → {cat(r.categoryId)?.icon} {cat(r.categoryId)?.name}</span>
+          <span>„{r.phrase}”{r.amount != null && <> na {r.amount.toLocaleString("pl-PL", { minimumFractionDigits: 2 })} zł</>} → {cat(r.categoryId)?.icon} {cat(r.categoryId)?.name}</span>
           <button className="link danger" onClick={async () => { await api.deleteRule(r.id); load() }}>Usuń</button>
         </li>)}</ul>}
     </section>

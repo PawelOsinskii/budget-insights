@@ -51,7 +51,7 @@ export function Transactions({ year, month, categories, category, setCategory }:
         <ul className="txlist">
           {list.map(t => <li key={t.id} className={t.isTransfer ? 'transfer' : ''}>
             <span className="date">{day(t.date)}</span>
-            <span className="desc"><b>{t.counterparty || t.description}</b>{t.counterparty && <small>{t.description}</small>}<small>{t.account}</small></span>
+            <span className="desc"><b>{t.counterparty || t.description}</b>{t.counterparty && <small>{t.description}</small>}<small>{t.account}</small>{t.parts && <small className="parts">✂️ {t.parts.map(p => `${cat(p.categoryId)?.icon ?? ''} ${money2(p.amount)}`).join(' + ')}</small>}</span>
             <select aria-label="Kategoria" value={t.categoryId} onChange={e => change(t, e.target.value)}>
               {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
             </select>

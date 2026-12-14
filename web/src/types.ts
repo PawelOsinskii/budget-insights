@@ -12,7 +12,12 @@ export type CategoryAverage = { categoryId: string; name: string; icon: string; 
 export type MonthView = { summary: MonthSummary; insights: Insight[]; subscriptions: Subscription[]; trend: MonthTrend[]; averages: CategoryAverage[] }
 export type Tx = {
   id: string; date: string; amount: number; currency: string; description: string; counterparty: string; account: string
-  categoryId: string; categoryManual: boolean; isTransfer: boolean
+  categoryId: string; categoryManual: boolean; isTransfer: boolean; parts: SplitPart[] | null
+}
+export type SplitPart = { categoryId: string; amount: number }
+export type Question = {
+  key: string; kind: 'recurring' | 'cash' | 'unknown'; title: string; detail: string; phrase: string; amount: number | null
+  count: number; total: number; first: string; last: string; categoryId: string; cadence: string | null; transactionIds: string[]
 }
 export type CsvMapping = { date: number; description: number; amount?: number | null; counterparty?: number | null; debit?: number | null; credit?: number | null; currency?: number | null; headerRow: number }
 export type CsvPreview = { delimiter: string; header: string[]; rows: string[][]; guess: CsvMapping | null }
@@ -23,4 +28,4 @@ export type Account = { account: string; count: number; from: string; to: string
 export type Mode = 'Single' | 'Family'
 export type Person = { id: string; name: string }
 export type Household = { configured: boolean; mode: Mode; yearsLimit: number; people: Person[]; cutoff: string }
-export type Rule = { id: number; phrase: string; categoryId: string }
+export type Rule = { id: number; phrase: string; categoryId: string; amount: number | null }

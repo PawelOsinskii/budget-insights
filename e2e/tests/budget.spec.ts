@@ -69,6 +69,7 @@ test('import 4 wyciągów dwóch osób: PDF, CSV, nakładające się pliki, star
   await expect(page.getByText(/mbank-czesc2\.csv: dodano \d+ operacji, pominięto \d+ już wczytanych/)).toBeVisible()
 
   await importFiles(page, 'Revolut – Jan', 'Jan', [f['revolut.csv']])
+  await expect(page.getByText(/revolut\.csv: dodano \d+ operacji, przelewy własne/)).toBeVisible()
   await importFiles(page, 'Millennium – Maria', 'Maria', [f['millennium.csv']])
   await expect(page.getByText(/millennium\.csv: dodano \d+ operacji/)).toBeVisible()
 
@@ -113,6 +114,34 @@ test('dwie identyczne kawy tego samego dnia zostają dwiema operacjami', async (
   await expect(page.locator('.txlist li')).toHaveCount(2)
 })
 
+test('do wyjaśnienia: cotygodniowa gotówka to korepetycje – reguła z kwotą', async ({ page }) => {
+  await page.goto('/')
+  const tab = page.getByRole('button', { name: /Do wyjaśnienia/ })
+  await expect(tab.locator('.badge')).toBeVisible()
+  await tab.click()
+  const card = page.locator('.question', { hasText: 'Co tydzień wypłata gotówki 200,00 zł' })
+  await expect(card).toContainText('Co to jest?')
+  await card.getByLabel('Na co').selectOption('education')
+  await expect(card.getByText(/Zapamiętaj: każde „bankomat pko” na 200,00/)).toBeVisible()
+  await card.getByRole('button', { name: 'Zapisz' }).click()
+  await expect(page.getByText(/→ 📚 Edukacja i korepetycje \(zapamiętane na przyszłość\)/)).toBeVisible()
+  await expect(card).toHaveCount(0)
+
+  await page.getByRole('button', { name: /Przegląd/ }).click()
+  await expect(page.locator('.catbars li', { hasText: 'Edukacja i korepetycje' })).toContainText('800')
+})
+
+test('do wyjaśnienia: BLIK do osoby – „Zostaw tak” nie pyta drugi raz', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Do wyjaśnienia/ }).click()
+  const card = page.locator('.question', { hasText: 'Anna Nowak' })
+  await card.getByRole('button', { name: 'Zostaw tak' }).click()
+  await expect(card).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('button', { name: /Do wyjaśnienia/ }).click()
+  await expect(page.locator('.question', { hasText: 'Anna Nowak' })).toHaveCount(0)
+})
+
 test('symulator: ograniczenie kategorii o 50% pokazuje roczną oszczędność', async ({ page }) => {
   await page.goto('/')
   const sim = page.locator('.card', { hasText: 'A gdyby tak ograniczyć' })
@@ -134,7 +163,8 @@ test('zmiana kategorii z regułą przenosi wszystkie podobne operacje', async ({
   for (const select of await rows.getByLabel('Kategoria').all()) await expect(select).toHaveValue('fun')
 
   await page.getByRole('button', { name: /Reguły/ }).click()
-  await expect(page.locator('.accounts li')).toContainText(/pizzeria.*Rozrywka/i)
+  await expect(page.locator('.accounts li', { hasText: 'pizzeria' })).toContainText(/Rozrywka/)
+  await expect(page.locator('.accounts li', { hasText: 'bankomat pko' })).toContainText(/na 200,00 zł → 📚 Edukacja/)
 })
 
 test('kliknięcie kategorii w przeglądzie filtruje operacje', async ({ page }) => {

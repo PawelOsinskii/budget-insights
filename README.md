@@ -35,6 +35,10 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
   purchases on the same day stay two; transfers between your own accounts (same amount, opposite sign, another account,
   within 3 days) are excluded from income and expenses.
 - **History limit** – 1, 2, 3 or 5 years back (default 2); older operations are skipped with a clear message.
+- **❓ To explain** – a queue of what the app can't categorize on its own, biggest amounts first: regular payments
+  detected by rhythm (weekly / every 2 weeks / monthly – e.g. 200 zł cash every week, 150 zł BLIK to the same person),
+  single ATM withdrawals (can be **split** across categories, e.g. 250 zł groceries + 150 zł tutoring) and unknown merchants.
+  One answer can become a rule – optionally tied to the amount – so future statements are categorized automatically.
 - **Automatic categories** – built-in rules for popular Polish merchants (Biedronka, Żabka, Orlen, Bolt, Netflix, Multisport…)
   plus your own rules. Change one transaction's category and the app offers a rule for all similar ones.
 - **Monthly overview** – income, expenses, balance and savings rate; spending by category; day-by-day spending;
@@ -56,10 +60,10 @@ I work in QA, so this project is built test-first and every layer is covered:
 
 | Layer | Tool | What is tested |
 |---|---|---|
-| Domain rules | xUnit | categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers between family accounts, duplicate counting (two identical coffees stay two), history limit, monthly sums, subscriptions, tips, savings simulation |
+| Domain rules | xUnit | payment rhythm detection (weekly / biweekly / monthly with tolerance), questions queue, rules with amount, cash splits, categorization rules, amount & date parsing, CSV header detection, PDF line parsing, transfers between family accounts, duplicate counting (two identical coffees stay two), history limit, monthly sums, subscriptions, tips, savings simulation |
 | **Generated statements** | xUnit + PdfPig | a generator writes realistic **PDF and CSV statements** of a fictional family (2 people, 4 banks, 28 months) with known totals; tests import them end to end and assert exact sums, categories and tips |
-| API | xUnit + WebApplicationFactory | family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
-| UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
+| API | xUnit + WebApplicationFactory | questions found in the family data, answers with rules applied to the next statement, splits and undo, family setup, import per person (PDF/CSV/mapping), overlapping statements, operations older than the limit, per-person view, validation errors, rules, account deletion – each test on its own SQLite file with a fixed “today” |
+| UI end to end | **Playwright** | family onboarding, uploads the generated PDF/CSV files (including a statement split into two overlapping files) through the real UI, answers questions (weekly cash → tutoring, “leave it” for BLIK), checks the family and per-person overview, tips, simulator, rule creation and filtering – on **desktop and phone** viewports |
 | CI | GitHub Actions | every push runs all of the above; the Playwright HTML report is published to [GitHub Pages](https://pawelosinskii.github.io/budget-insights/) |
 
 The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.

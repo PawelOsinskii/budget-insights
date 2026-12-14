@@ -26,4 +26,8 @@ public class Transaction
 public record Category(string Id, string Name, string Icon, bool Income = false, bool Essential = false);
 
 /// <summary>Reguła: jeśli tekst operacji zawiera frazę, ustaw kategorię.</summary>
-public record CategoryRule(string Phrase, string CategoryId);
+/// <summary>Reguła: fraza w opisie → kategoria. Z kwotą – tylko operacje na dokładnie tę kwotę (np. co tydzień 200 zł gotówki = korepetycje).</summary>
+public record CategoryRule(string Phrase, string CategoryId, decimal? Amount = null);
+
+/// <summary>Część podzielonej operacji (np. 400 zł gotówki: 200 zł jedzenie + 200 zł korepetycje). Kwota dodatnia.</summary>
+public record SplitPart(string CategoryId, decimal Amount);

@@ -30,6 +30,16 @@ namespace Api.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("Api.DismissedRow", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Dismissed");
+                });
+
             modelBuilder.Entity("Api.HouseholdRow", b =>
                 {
                     b.Property<int>("Id")
@@ -72,6 +82,9 @@ namespace Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("Amount")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("CategoryId")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -83,6 +96,29 @@ namespace Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Rules");
+                });
+
+            modelBuilder.Entity("Api.SplitRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Amount")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("CategoryId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionId");
+
+                    b.ToTable("Splits");
                 });
 
             modelBuilder.Entity("Domain.Transaction", b =>

@@ -16,7 +16,10 @@ public record MonthView(MonthSummary Summary, IReadOnlyList<Insight> Insights, I
     IReadOnlyList<MonthTrend> Trend, IReadOnlyList<CategoryAverage> Averages);
 public record CategoryAverage(string CategoryId, string Name, string Icon, decimal MonthlyAverage, bool Essential);
 public record TxDto(Guid Id, DateOnly Date, decimal Amount, string Currency, string Description, string Counterparty, string Account,
-    string CategoryId, bool CategoryManual, bool IsTransfer);
+    string CategoryId, bool CategoryManual, bool IsTransfer, IReadOnlyList<SplitPart>? Parts = null);
+public record AnswerInput(IReadOnlyList<Guid> TransactionIds, string CategoryId, string? RulePhrase, decimal? RuleAmount);
+public record SplitInput(IReadOnlyList<SplitPart> Parts);
+public record DismissInput(string Key);
 
 public static class Endpoints
 {
@@ -192,7 +195,7 @@ public static class Endpoints
 
         api.MapGet("/transactions", async (int? year, int? month, string? category, string? q, Guid? person, Db db) =>
         {
-            IEnumerable<Transaction> list = await Scope(db, person);
+            IEnumerable<Transaction> list = await Scope(db, person, expand: false);
             if (year is not null) list = list.Where(t => t.Date.Year == year);
             if (month is not null) list = list.Where(t => t.Date.Month == month);
             if (!string.IsNullOrWhiteSpace(category)) list = list.Where(t => t.CategoryId == category);
@@ -201,7 +204,64 @@ public static class Endpoints
                 var n = Categories.Normalize(q).Trim();
                 list = list.Where(t => Categories.Normalize(t.Text).Contains(n));
             }
-            return list.OrderByDescending(t => t.Date).ThenBy(t => t.Amount).Select(Dto);
+            var splits = await db.SplitsAsync();
+            return list.OrderByDescending(t => t.Date).ThenBy(t => t.Amount).Select(t => Dto(t) with { Parts = splits.GetValueOrDefault(t.Id) });
+        });
+
+        // Kolejka „Do wyjaśnienia”: gotówka, powtarzalne płatności, nieznani kontrahenci
+        api.MapGet("/questions", async (Guid? person, Db db) =>
+        {
+            var dismissed = (await db.Dismissed.AsNoTracking().Select(d => d.Key).ToListAsync()).ToHashSet();
+            return Questions.For(await Scope(db, person, expand: false), dismissed);
+        });
+
+        api.MapPost("/questions/answer", async (AnswerInput input, Db db) =>
+        {
+            var c = Categories.All.FirstOrDefault(x => x.Id == input.CategoryId);
+            if (c is null || c.Income || c.Id == Categories.Transfer) return Results.BadRequest(new { error = "Wybierz kategorię wydatku." });
+            if (input.TransactionIds.Count == 0) return Results.BadRequest(new { error = "Brak operacji." });
+            var phrase = input.RulePhrase?.Trim();
+            if (phrase is { Length: > 0 and < 3 }) return Results.BadRequest(new { error = "Fraza reguły musi mieć co najmniej 3 znaki." });
+            if (input.RuleAmount is <= 0) return Results.BadRequest(new { error = "Kwota reguły musi być większa od zera." });
+            var ids = input.TransactionIds.ToHashSet();
+            var list = await db.Transactions.Where(t => ids.Contains(t.Id)).ToListAsync();
+            if (list.Count != ids.Count) return Results.NotFound();
+            foreach (var t in list) { t.CategoryId = c.Id; t.CategoryManual = true; }
+            if (phrase is { Length: > 0 }) db.Rules.Add(new RuleRow { Phrase = phrase, CategoryId = c.Id, Amount = input.RuleAmount });
+            await db.SaveChangesAsync();
+            await Recalculate(db);
+            return Results.Ok(new { updated = list.Count });
+        });
+
+        api.MapPost("/questions/dismiss", async (DismissInput input, Db db) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Key) || input.Key.Length > 200) return Results.BadRequest(new { error = "Niepoprawne pytanie." });
+            if (await db.Dismissed.FindAsync(input.Key) is null) db.Dismissed.Add(new DismissedRow { Key = input.Key });
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        // Podział operacji na kategorie (np. gotówka); pusta lista – cofnięcie podziału
+        api.MapPut("/transactions/{id:guid}/split", async (Guid id, SplitInput input, Db db) =>
+        {
+            var t = await db.Transactions.FindAsync(id);
+            if (t is null) return Results.NotFound();
+            await db.Splits.Where(x => x.TransactionId == id).ExecuteDeleteAsync();
+            if (input.Parts.Count == 0)
+            {
+                t.CategoryManual = false;
+                await db.SaveChangesAsync();
+                await Recalculate(db);
+                return Results.Ok(Dto(t));
+            }
+            var parts = input.Parts.Select(p => p with { Amount = Math.Round(p.Amount, 2) }).ToList();
+            var errors = Questions.ValidateSplit(t, parts);
+            if (errors.Count > 0) return Results.BadRequest(new { error = string.Join(" ", errors) });
+            db.Splits.AddRange(parts.Select(p => new SplitRow { TransactionId = id, CategoryId = p.CategoryId, Amount = p.Amount }));
+            t.CategoryId = parts.MaxBy(p => p.Amount)!.CategoryId;
+            t.CategoryManual = true;
+            await db.SaveChangesAsync();
+            return Results.Ok(Dto(t) with { Parts = parts });
         });
 
         // Ręczna zmiana kategorii; z RulePhrase – zapis reguły i przeliczenie pozostałych operacji.
@@ -258,6 +318,8 @@ public static class Endpoints
         // Usunięcie danych konta (np. błędnie wgrany wyciąg) albo wszystkiego.
         api.MapDelete("/accounts/{account}", async (string account, Db db) =>
         {
+            var ids = await db.Transactions.Where(t => t.Account == account).Select(t => t.Id).ToListAsync();
+            await db.Splits.Where(x => ids.Contains(x.TransactionId)).ExecuteDeleteAsync();
             var removed = await db.Transactions.Where(t => t.Account == account).ExecuteDeleteAsync();
             await db.Accounts.Where(a => a.Name == account).ExecuteDeleteAsync();
             await Recalculate(db);
@@ -268,12 +330,16 @@ public static class Endpoints
     static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
     /// <summary>Operacje całej rodziny albo jednej osoby (po właścicielach kont). Przelewy wewnętrzne są już oznaczone.</summary>
-    static async Task<List<Transaction>> Scope(Db db, Guid? person)
+    /// <param name="expand">Do wyliczeń podzielone operacje zamieniają się w części (każda w swojej kategorii).</param>
+    static async Task<List<Transaction>> Scope(Db db, Guid? person, bool expand = true)
     {
         var all = await db.AllAsync();
-        if (person is null) return all;
-        var owners = await db.OwnersAsync();
-        return all.Where(t => owners.GetValueOrDefault(t.Account) == person).ToList();
+        if (person is not null)
+        {
+            var owners = await db.OwnersAsync();
+            all = all.Where(t => owners.GetValueOrDefault(t.Account) == person).ToList();
+        }
+        return expand ? Questions.Expand(all, await db.SplitsAsync()) : all;
     }
 
     static TxDto Dto(Transaction t) => new(t.Id, t.Date, t.Amount, t.Currency, t.Description, t.Counterparty, t.Account,

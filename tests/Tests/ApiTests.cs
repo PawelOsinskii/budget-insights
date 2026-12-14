@@ -225,4 +225,73 @@ public class ApiTests : IDisposable
         var accounts = (await http.GetFromJsonAsync<List<AccountInfo>>("/api/accounts"))!;
         Assert.DoesNotContain(accounts, a => a.Account == SampleFamily.Pko);
     }
+
+    [Fact]
+    public async Task Questions_find_weekly_cash_and_weekly_blik_of_the_family()
+    {
+        await ImportFamily();
+        var qs = (await http.GetFromJsonAsync<List<Question>>("/api/questions"))!;
+        var cash = Assert.Single(qs, q => q.Kind == "recurring" && q.Phrase == "bankomat pko");
+        Assert.Equal((200m, "co tydzień"), (cash.Amount, cash.Cadence));
+        var blik = Assert.Single(qs, q => q.Kind == "recurring" && q.Phrase == "anna nowak");
+        Assert.Equal("Co tydzień 150,00 zł dla: Anna Nowak", blik.Title);
+        Assert.True(qs.SequenceEqual(qs.OrderByDescending(q => q.Total)));
+    }
+
+    [Fact]
+    public async Task Answer_with_rule_and_amount_moves_all_past_and_future_payments()
+    {
+        await ImportFamily();
+        var qs = (await http.GetFromJsonAsync<List<Question>>("/api/questions"))!;
+        var cash = qs.Single(q => q.Phrase == "bankomat pko");
+        var res = await http.PostAsJsonAsync("/api/questions/answer", new AnswerInput(cash.TransactionIds, "education", cash.Phrase, cash.Amount));
+        res.EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!, q => q.Phrase == "bankomat pko");
+        var nov = (await http.GetFromJsonAsync<MonthView>("/api/months/2026/11"))!;
+        Assert.Equal(800m, nov.Summary.Categories.Single(c => c.CategoryId == "education").Amount);   // 4 × 200 zł
+        Assert.Contains((await http.GetFromJsonAsync<List<RuleRow>>("/api/rules"))!, r => r.Phrase == "bankomat pko" && r.Amount == 200m);
+
+        // Nowy wyciąg z kolejną wypłatą 200 zł – reguła łapie ją sama; 300 zł zostaje gotówką
+        var h = (await http.GetFromJsonAsync<HouseholdDto>("/api/household"))!;
+        var csv = "Data;Opis;Kwota\n01.12.2026;BANKOMAT PKO 0123 WYPLATA;-200,00\n02.12.2026;BANKOMAT PKO 0123 WYPLATA;-300,00\n";
+        await Upload(Utf8(csv), "grudzien.csv", "Gotówka – Maria", h.People.Single(p => p.Name == "Maria").Id);
+        var dec = (await http.GetFromJsonAsync<List<TxDto>>("/api/transactions?year=2026&month=12"))!;
+        Assert.Equal("education", dec.Single(t => t.Amount == -200m).CategoryId);
+        Assert.Equal("cash", dec.Single(t => t.Amount == -300m).CategoryId);
+    }
+
+    [Fact]
+    public async Task Split_cash_withdrawal_counts_in_two_categories_and_can_be_undone()
+    {
+        await Family();
+        var h = (await http.GetFromJsonAsync<HouseholdDto>("/api/household"))!;
+        await Upload(Utf8("Data;Opis;Kwota\n03.11.2026;BANKOMAT EURONET;-400,00\n"), "x.csv", "Konto", h.People[0].Id);
+        var q = Assert.Single((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!);
+        Assert.Equal("cash", q.Kind);
+        var id = q.TransactionIds[0];
+
+        var bad = await http.PutAsJsonAsync($"/api/transactions/{id}/split", new SplitInput([new("groceries", 300), new("education", 50)]));
+        Assert.Contains("razem dać 400,00 zł", await bad.Content.ReadAsStringAsync());
+        (await http.PutAsJsonAsync($"/api/transactions/{id}/split", new SplitInput([new("groceries", 250), new("education", 150)]))).EnsureSuccessStatusCode();
+
+        var month = (await http.GetFromJsonAsync<MonthView>("/api/months/2026/11"))!;
+        Assert.Equal([("groceries", 250m), ("education", 150m)], month.Summary.Categories.Select(c => (c.CategoryId, c.Amount)));
+        Assert.Empty((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!);
+        var tx = Assert.Single((await http.GetFromJsonAsync<List<TxDto>>("/api/transactions"))!);
+        Assert.Equal(2, tx.Parts!.Count);
+
+        (await http.PutAsJsonAsync($"/api/transactions/{id}/split", new SplitInput([]))).EnsureSuccessStatusCode();
+        Assert.Equal("cash", Assert.Single((await http.GetFromJsonAsync<MonthView>("/api/months/2026/11"))!.Summary.Categories).CategoryId);
+    }
+
+    [Fact]
+    public async Task Dismissed_question_is_not_asked_again_and_answers_are_validated()
+    {
+        await ImportFamily();
+        var q = (await http.GetFromJsonAsync<List<Question>>("/api/questions"))!.First();
+        var income = await http.PostAsJsonAsync("/api/questions/answer", new AnswerInput(q.TransactionIds, "income", null, null));
+        Assert.Contains("kategorię wydatku", await income.Content.ReadAsStringAsync());
+        (await http.PostAsJsonAsync("/api/questions/dismiss", new DismissInput(q.Key))).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!, x => x.Key == q.Key);
+    }
 }
