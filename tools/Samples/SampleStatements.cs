@@ -31,8 +31,8 @@ public static class SampleStatements
             var days = DateTime.DaysInMonth(first.Year, first.Month);
             var last = m == MonthCount - 1;   // ostatni miesiąc: więcej restauracji (do wykrycia wzrostu)
 
-            Add("mBank", first.AddDays(9), 8450.00m, "FIRMA PRZYKLADOWA SP Z O O", "WYNAGRODZENIE ZA " + first.ToString("MM/yyyy"));
-            Add("mBank", first.AddDays(1), -2650.00m, "WSPOLNOTA MIESZKANIOWA", "CZYNSZ " + first.ToString("MM/yyyy"));
+            Add("mBank", first.AddDays(9), 8450.00m, "FIRMA PRZYKLADOWA SP Z O O", "WYNAGRODZENIE ZA " + first.ToString("MM/yyyy", CultureInfo.InvariantCulture));
+            Add("mBank", first.AddDays(1), -2650.00m, "WSPOLNOTA MIESZKANIOWA", "CZYNSZ " + first.ToString("MM/yyyy", CultureInfo.InvariantCulture));
             Add("mBank", first.AddDays(14), -189.99m, "PGE OBROT SA", "ENERGIA ELEKTRYCZNA");
             Add("mBank", first.AddDays(4), -59.99m, "ORANGE POLSKA", "ABONAMENT TELEFON");
             Add("mBank", first.AddDays(2), -49.00m, "NETFLIX.COM", "PLATNOSC KARTA NETFLIX.COM");
@@ -63,13 +63,13 @@ public static class SampleStatements
     public static string MBankCsv()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("mBank S.A. Bankowość Detaliczna;");
-        sb.AppendLine("Lista operacji;");
-        sb.AppendLine("Za okres:;" + From.ToString("dd.MM.yyyy") + ";" + From.AddMonths(MonthCount).AddDays(-1).ToString("dd.MM.yyyy") + ";");
-        sb.AppendLine();
-        sb.AppendLine("#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;");
+        sb.Append("mBank S.A. Bankowość Detaliczna;\n");
+        sb.Append("Lista operacji;\n");
+        sb.Append("Za okres:;" + From.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + ";" + From.AddMonths(MonthCount).AddDays(-1).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + ";\n");
+        sb.Append('\n');
+        sb.Append("#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;\n");
         foreach (var t in All().Where(t => t.Account == "mBank"))
-            sb.AppendLine($"{t.Date:yyyy-MM-dd};\"{t.Counterparty}  {t.Description}\";\"eKonto 1234\";\"Bez kategorii\";{Pln(t.Amount)} PLN;");
+            sb.Append(FormattableString.Invariant($"{t.Date:yyyy-MM-dd};\"{t.Counterparty}  {t.Description}\";\"eKonto 1234\";\"Bez kategorii\";{Pln(t.Amount)} PLN;\n"));
         return sb.ToString();
     }
 
@@ -78,7 +78,7 @@ public static class SampleStatements
     {
         var sb = new StringBuilder("Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n");
         foreach (var t in All().Where(t => t.Account == "Revolut"))
-            sb.Append($"CARD_PAYMENT,Current,{t.Date:yyyy-MM-dd} 12:30:00,{t.Date:yyyy-MM-dd} 14:00:00,{t.Counterparty},{t.Amount.ToString("0.00", CultureInfo.InvariantCulture)},0.00,PLN,COMPLETED,0.00\n");
+            sb.Append(FormattableString.Invariant($"CARD_PAYMENT,Current,{t.Date:yyyy-MM-dd} 12:30:00,{t.Date:yyyy-MM-dd} 14:00:00,{t.Counterparty},{t.Amount.ToString("0.00", CultureInfo.InvariantCulture)},0.00,PLN,COMPLETED,0.00\n"));
         return sb.ToString();
     }
 
@@ -94,7 +94,7 @@ public static class SampleStatements
         foreach (var t in tx)
         {
             balance += t.Amount;
-            lines.Add((t.Date.ToString("dd.MM.yyyy"), $"{t.Description} {t.Counterparty}", Pln(Math.Abs(t.Amount)), Pln(balance)));
+            lines.Add((t.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), $"{t.Description} {t.Counterparty}", Pln(Math.Abs(t.Amount)), Pln(balance)));
         }
         const int perPage = 30;
         for (var p = 0; p * perPage < Math.Max(lines.Count, 1); p++)

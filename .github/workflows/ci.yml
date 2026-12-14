@@ -13,6 +13,8 @@ jobs:
     name: Unit, API & E2E tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      report: ${{ steps.report.outputs.exists }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,8 +62,13 @@ jobs:
           name: xunit-results
           path: test-results
 
+      - name: Check report
+        id: report
+        if: always()
+        run: echo "exists=$([ -f e2e/playwright-report/index.html ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Prepare Pages (test report)
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && github.ref == 'refs/heads/main' && steps.report.outputs.exists == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: e2e/playwright-report
@@ -69,7 +76,7 @@ jobs:
   report:
     name: Publish test report
     needs: test
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/main' && needs.test.outputs.report == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
