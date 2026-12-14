@@ -97,8 +97,20 @@ public static class Categorizer
 
     /// <summary>Reguły z kwotą (dokładniejsze) przed regułami bez kwoty, potem najdłuższa fraza.</summary>
     static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules) =>
-        rules.Where(r => r.Phrase.Trim().Length > 0 && text.Contains(Phrase(r.Phrase)) && (r.Amount is null || r.Amount == Math.Abs(amount)))
+        rules.Where(r => r.Phrase.Trim().Length > 0 && Matches(text, r.Phrase) && (r.Amount is null || r.Amount == Math.Abs(amount)))
             .OrderByDescending(r => r.Amount is not null).ThenByDescending(r => r.Phrase.Trim().Length).FirstOrDefault();
+
+    /// <summary>
+    /// Fraza jest w tekście jako ciągły fragment albo – gdy ma kilka wyrazów – każdy jej wyraz jest w tekście jako cały wyraz
+    /// („piekarnia jozefa” pasuje do „PIEKARNIA U JOZEFA”).
+    /// </summary>
+    static bool Matches(string text, string phrase)
+    {
+        if (text.Contains(Phrase(phrase))) return true;
+        if (phrase.StartsWith(' ') || phrase.EndsWith(' ')) return false;
+        var words = Categories.Normalize(phrase).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 1 && words.All(w => text.Contains(' ' + w + ' '));
+    }
 
     /// <summary>Fraza z zachowaniem spacji brzegowych (np. „ pub” nie łapie „republika”).</summary>
     static string Phrase(string p)

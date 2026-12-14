@@ -26,6 +26,12 @@ public record StatsResponse(StatsView Stats, IReadOnlyList<PersonStats> People);
 public record PlanEntry(string Key, string Title, string Detail, decimal Yearly, string? CategoryId, bool Chosen);
 public record PlanResponse(IReadOnlyList<PlanEntry> Items, decimal ChosenYearly, decimal ChosenMonthly);
 public record PlanInput(string Key);
+public record MerchantInfo(string Phrase, string Name, int Count, decimal Total);
+public record PhrasesInput(IReadOnlyList<string> Phrases, string? Answer);
+public record SuggestionDto(string Phrase, string Name, string CategoryId, string Confidence, string Note, int Count, decimal Total);
+public record ParseResponse(IReadOnlyList<SuggestionDto> Suggestions, IReadOnlyList<string> Errors);
+public record ApplyItem(string Phrase, string CategoryId);
+public record ApplyInput(IReadOnlyList<ApplyItem> Items);
 
 public static class Endpoints
 {
@@ -280,6 +286,48 @@ public static class Endpoints
             return Results.NoContent();
         });
 
+        // „Rozpoznaj z Claude”: nieznane firmy → prompt (same nazwy) → odpowiedź → podgląd → reguły
+        api.MapGet("/claude/merchants", async (Guid? person, Db db) => await Unknown(db, person));
+
+        api.MapPost("/claude/prompt", async (PhrasesInput input, Guid? person, Db db) =>
+        {
+            var chosen = await Chosen(db, person, input.Phrases);
+            if (chosen.Count == 0) return Results.BadRequest(new { error = "Zaznacz co najmniej jedną firmę." });
+            return Results.Ok(new { prompt = ClaudeMerchants.Prompt(chosen.Select(m => new MerchantToIdentify(m.Phrase, m.Name)).ToList()) });
+        });
+
+        api.MapPost("/claude/parse", async (PhrasesInput input, Guid? person, Db db) =>
+        {
+            var chosen = await Chosen(db, person, input.Phrases);
+            if (chosen.Count == 0) return Results.BadRequest(new { error = "Zaznacz co najmniej jedną firmę." });
+            if (string.IsNullOrWhiteSpace(input.Answer)) return Results.BadRequest(new { error = "Wklej odpowiedź Claude." });
+            if (input.Answer.Length > 200_000) return Results.BadRequest(new { error = "Odpowiedź jest za długa." });
+            var r = ClaudeMerchants.Parse(input.Answer, chosen.Select(m => new MerchantToIdentify(m.Phrase, m.Name)).ToList());
+            var info = chosen.ToDictionary(m => m.Phrase);
+            return Results.Ok(new ParseResponse(
+                r.Suggestions.Select(x => new SuggestionDto(x.Phrase, x.Name, x.CategoryId, x.Confidence, x.Note, info[x.Phrase].Count, info[x.Phrase].Total)).ToList(), r.Errors));
+        });
+
+        api.MapPost("/claude/apply", async (ApplyInput input, Db db) =>
+        {
+            var allowed = ClaudeMerchants.Allowed.Select(c => c.Id).ToHashSet();
+            var items = input.Items.Where(i => !string.IsNullOrWhiteSpace(i.Phrase)).ToList();
+            if (items.Count == 0) return Results.BadRequest(new { error = "Nic nie zaznaczono." });
+            if (items.Any(i => !allowed.Contains(i.CategoryId))) return Results.BadRequest(new { error = "Nieznana kategoria." });
+            if (items.Any(i => i.Phrase.Trim().Length < 3)) return Results.BadRequest(new { error = "Fraza reguły musi mieć co najmniej 3 znaki." });
+            var rules = await db.Rules.ToListAsync();
+            foreach (var i in items)
+            {
+                var phrase = i.Phrase.Trim();
+                var existing = rules.FirstOrDefault(r => r.Amount is null && string.Equals(r.Phrase, phrase, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null) existing.CategoryId = i.CategoryId;
+                else db.Rules.Add(new RuleRow { Phrase = phrase, CategoryId = i.CategoryId });
+            }
+            await db.SaveChangesAsync();
+            await Recalculate(db);
+            return Results.Ok(new { rules = items.Count });
+        });
+
         // Podział operacji na kategorie (np. gotówka); pusta lista – cofnięcie podziału
         api.MapPut("/transactions/{id:guid}/split", async (Guid id, SplitInput input, Db db) =>
         {
@@ -364,6 +412,17 @@ public static class Endpoints
             await Recalculate(db);
             return Results.Ok(new { removed });
         });
+    }
+
+    /// <summary>Nieznane firmy (kategoria „Inne”, bez gotówki i powtarzalnych przelewów do osób) – od największej sumy.</summary>
+    static async Task<List<MerchantInfo>> Unknown(Db db, Guid? person) =>
+        Questions.For(await Scope(db, person, expand: false)).Where(q => q.Kind == "unknown")
+            .Take(ClaudeMerchants.MaxMerchants).Select(q => new MerchantInfo(q.Phrase, q.Title, q.Count, q.Total)).ToList();
+
+    static async Task<List<MerchantInfo>> Chosen(Db db, Guid? person, IReadOnlyList<string> phrases)
+    {
+        var set = phrases.ToHashSet();
+        return (await Unknown(db, person)).Where(m => set.Contains(m.Phrase)).ToList();
     }
 
     static async Task<PlanResponse> Plan(Db db, Guid? person)

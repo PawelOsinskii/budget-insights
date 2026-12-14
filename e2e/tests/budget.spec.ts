@@ -164,6 +164,39 @@ test('statystyki: lipcowe wakacje jako nietypowy miesiąc, mapa cieplna, osoby i
   await expect(page.locator('.month-nav b')).toHaveText(/lipiec 2026/i)
 })
 
+test('rozpoznaj z Claude: polecenie bez kwot, wklejona odpowiedź, podgląd z poprawką, reguły', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.getByRole('button', { name: /Do wyjaśnienia/ }).click()
+  const card = page.locator('.card.claude')
+  await expect(card.locator('.pick li')).toHaveCount(3)
+  await card.getByRole('button', { name: /Kopiuj polecenie/ }).click()
+  const prompt = await card.getByLabel('Polecenie dla Claude').inputValue()
+  expect(prompt).not.toContain('zł')
+  const id = (name: string) => prompt.split('\n').find(l => l.includes(name))!.split(':')[0]
+
+  // Odpowiedź „od Claude”: piekarnia pewna, ceramika niepewna (domyślnie odznaczona), kwiaciarnia – „nie wiem”
+  await card.getByLabel('Odpowiedź Claude').fill(`Proszę:\n\`\`\`json\n[
+    {"id": ${id('Piekarnia')}, "category": "groceries", "name": "piekarnia", "confidence": "high"},
+    {"id": ${id('Ceramiki')}, "category": "fun", "name": "pracownia ceramiki", "confidence": "low"},
+    {"id": ${id('Kwiaciarnia')}, "category": "other", "confidence": "low"}]\n\`\`\``)
+  await card.getByRole('button', { name: /Pokaż podgląd/ }).click()
+  const rows = card.locator('.preview li')
+  await expect(rows).toHaveCount(2)
+  const ceramics = rows.filter({ hasText: 'Ceramiki' })
+  await expect(ceramics).toContainText('niepewne')
+  await expect(ceramics.getByRole('checkbox')).not.toBeChecked()
+  // Poprawka: ceramika to zajęcia dziecka
+  await ceramics.getByRole('checkbox').check()
+  await ceramics.getByRole('combobox').selectOption('kids')
+  await card.getByRole('button', { name: /Zapisz jako reguły \(2\)/ }).click()
+  await expect(page.getByText('Zapisano 2 reguły z rozpoznania Claude')).toBeVisible()
+  await expect(card.locator('.pick li')).toHaveCount(1)
+
+  await page.getByRole('button', { name: /Reguły/ }).click()
+  await expect(page.locator('.accounts li', { hasText: 'pracownia ceramiki' })).toContainText('Dzieci')
+})
+
 test('symulator: ograniczenie kategorii o 50% pokazuje roczną oszczędność', async ({ page }) => {
   await page.goto('/')
   const sim = page.locator('.card', { hasText: 'A gdyby tak ograniczyć' })

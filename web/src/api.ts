@@ -8,7 +8,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart, Stats, Plan } from './types'
+import type { Account, Category, ImportResponse, MonthTrend, MonthView, Rule, Tx, CsvMapping, Household, Mode, Question, SplitPart, Stats, Plan, MerchantInfo, ParseResponse } from './types'
 
 /** Wybrana osoba (null = cała rodzina) – dokładana do zapytań o przegląd i operacje. */
 let person: string | null = null
@@ -30,6 +30,10 @@ export const api = {
   plan: () => call<Plan>(scoped('/api/plan')),
   choose: (key: string) => call<Plan>(scoped('/api/plan'), json('POST', { key })),
   unchoose: (key: string) => call<Plan>(scoped('/api/plan?key=' + encodeURIComponent(key)), { method: 'DELETE' }),
+  unknownMerchants: () => call<MerchantInfo[]>(scoped('/api/claude/merchants')),
+  claudePrompt: (phrases: string[]) => call<{ prompt: string }>(scoped('/api/claude/prompt'), json('POST', { phrases })),
+  claudeParse: (phrases: string[], answer: string) => call<ParseResponse>(scoped('/api/claude/parse'), json('POST', { phrases, answer })),
+  claudeApply: (items: { phrase: string; categoryId: string }[]) => call<{ rules: number }>('/api/claude/apply', json('POST', { items })),
   questions: () => call<Question[]>(scoped('/api/questions')),
   answer: (transactionIds: string[], categoryId: string, rulePhrase?: string, ruleAmount?: number | null) =>
     call<{ updated: number }>('/api/questions/answer', json('POST', { transactionIds, categoryId, rulePhrase, ruleAmount })),

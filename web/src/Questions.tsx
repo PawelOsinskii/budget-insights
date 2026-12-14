@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { ClaudeCard } from './ClaudeCard'
 import { money2 } from './format'
 import type { Category, Question, SplitPart } from './types'
 
@@ -16,7 +17,8 @@ export function Questions({ categories, onChanged }: { categories: Category[]; o
   const after = (msg: string) => { setDone(d => [msg, ...d].slice(0, 5)); load(); onChanged() }
 
   if (list === null) return <p className="muted">Wczytywanie…</p>
-  return (
+  return (<>
+    <ClaudeCard categories={categories} onApplied={after} />
     <section className="card">
       <h2>❓ Do wyjaśnienia</h2>
       <p className="muted">Tu trafia to, czego aplikacja nie umie sama przypisać: gotówka, regularne przelewy do osób (np. BLIK)
@@ -25,7 +27,7 @@ export function Questions({ categories, onChanged }: { categories: Category[]; o
       {list.length === 0 ? <p className="ok">✅ Wszystko wyjaśnione.</p> :
         <ul className="questions">{list.map(q => <QuestionCard key={q.key} q={q} categories={expense} onDone={after} />)}</ul>}
     </section>
-  )
+  </>)
 }
 
 function QuestionCard({ q, categories, onDone }: { q: Question; categories: Category[]; onDone: (msg: string) => void }) {

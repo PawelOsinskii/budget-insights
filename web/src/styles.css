@@ -175,3 +175,13 @@ select.person { font-weight: 600; }
 .plan li.chosen { border-color: var(--good); }
 .plan label span { display: grid; }
 .plan-total { font-size: 1.1rem; margin-bottom: 0.6rem; }
+
+/* Rozpoznaj z Claude */
+.claude .steps { padding-left: 1.2rem; display: grid; gap: 0.9rem; }
+.claude .pick { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.2rem; max-height: 14rem; overflow-y: auto; }
+.claude textarea { width: 100%; margin: 0.4rem 0; font: 0.85rem ui-monospace, Consolas, monospace; }
+.claude .preview { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.4rem; }
+.claude .preview li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; }
+.claude .preview li.off { opacity: 0.55; }
+.claude .preview select { max-width: 16rem; }
+.conf { font-weight: 600; } .conf.high { color: var(--good); } .conf.low { color: var(--bad); } .conf.medium { color: var(--muted); }

@@ -37,4 +37,7 @@ export type Stats = {
 }
 export type PlanEntry = { key: string; title: string; detail: string; yearly: number; categoryId: string | null; chosen: boolean }
 export type Plan = { items: PlanEntry[]; chosenYearly: number; chosenMonthly: number }
+export type MerchantInfo = { phrase: string; name: string; count: number; total: number }
+export type Suggestion = { phrase: string; name: string; categoryId: string; confidence: 'high' | 'medium' | 'low'; note: string; count: number; total: number }
+export type ParseResponse = { suggestions: Suggestion[]; errors: string[] }
 export type Rule = { id: number; phrase: string; categoryId: string; amount: number | null }

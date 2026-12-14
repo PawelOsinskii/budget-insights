@@ -39,6 +39,8 @@ public class SampleFamily(DateOnly lastMonth, int months)
     List<Transaction> Build()
     {
         var rnd = new Random(42);
+        var extra = new Random(7);   // osobne ziarno: dodatki nie zmieniają reszty danych
+        var index = 0;
         var list = new List<Transaction>();
         void Add(string account, DateOnly d, decimal amount, string party, string desc, bool transfer = false) =>
             list.Add(new Transaction { Account = account, Date = d, Amount = amount, Counterparty = party, Description = desc, IsTransfer = transfer });
@@ -52,6 +54,9 @@ public class SampleFamily(DateOnly lastMonth, int months)
             var last = first == LastMonth;
             var july = first.Month == 7;
             var tag = first.ToString("MM/yyyy", CultureInfo.InvariantCulture);
+            index++;
+            DateOnly AnyExtra() => first.AddDays(extra.Next(days));
+            decimal MoneyExtra(int min, int max) => Math.Round(min + (decimal)extra.NextDouble() * (max - min), 2);
 
             // Jan – mBank
             Add(MBank, Day(10), 8450.00m, "FIRMA PRZYKLADOWA SP Z O O", "WYNAGRODZENIE ZA " + tag);
@@ -86,6 +91,11 @@ public class SampleFamily(DateOnly lastMonth, int months)
             Add(Pko, Any(), -Money(50, 400), "ALLEGRO.PL", "ZAKUP W INTERNECIE");
             Add(Pko, Any(), -Money(40, 90), "CINEMA CITY", "BILETY");
             if (july) Add(Pko, Day(5), -3200.00m, "BOOKING.COM HOTEL", "REZERWACJA URLOP");
+
+            // Nieznane firmy (do „Do wyjaśnienia” i rozpoznania z Claude)
+            for (var i = 0; i < 3; i++) Add(MBank, AnyExtra(), -MoneyExtra(8, 30), "PIEKARNIA U JOZEFA", "PLATNOSC KARTA");
+            if (index % 2 == 0) Add(Revolut, AnyExtra(), -MoneyExtra(60, 150), "Kwiaciarnia Roza", "Card payment");
+            if (index % 3 == 0) Add(Millennium, AnyExtra(), -MoneyExtra(120, 250), "PRACOWNIA CERAMIKI GLINKA", "ZAJECIA");
 
             // Maria – Millennium (CSV obciążenia / uznania)
             for (var i = 0; i < 4; i++) Add(Millennium, Any(), -Money(90, 320), "AUCHAN POLSKA", "ZAKUPY");

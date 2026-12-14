@@ -329,4 +329,48 @@ public class ApiTests : IDisposable
         Assert.Equal(cut.Yearly, removed.ChosenYearly);
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/api/plan", new PlanInput("nie:ma"))).StatusCode);
     }
+
+    [Fact]
+    public async Task Claude_flow_prompt_without_amounts_parse_preview_and_rules()
+    {
+        await ImportFamily();
+        var unknown = (await http.GetFromJsonAsync<List<MerchantInfo>>("/api/claude/merchants"))!;
+        Assert.Equal(["kwiaciarnia roza", "piekarnia jozefa", "pracownia ceramiki"], unknown.Select(m => m.Phrase).Order());
+        Assert.DoesNotContain(unknown, m => m.Phrase == "anna nowak");   // przelewy do osoby – w „Do wyjaśnienia”, nie do Claude
+
+        var phrases = unknown.Select(m => m.Phrase).ToList();
+        var prompt = (await (await http.PostAsJsonAsync("/api/claude/prompt", new PhrasesInput(phrases, null))).Content.ReadFromJsonAsync<Dictionary<string, string>>())!["prompt"];
+        foreach (var m in unknown) Assert.Contains(m.Name, prompt);
+        Assert.DoesNotContain(",", string.Join("", prompt.Split('\n').Where(l => l.Length > 0 && char.IsDigit(l[0]))));   // przy nazwach nie ma kwot
+        Assert.DoesNotContain("zł", prompt);
+
+        var n = unknown.Select((m, i) => (m.Phrase, Id: i + 1)).ToDictionary(x => x.Phrase, x => x.Id);
+        var answer = $$"""
+            ```json
+            [{"id": {{n["piekarnia jozefa"]}}, "category": "groceries", "name": "Piekarnia", "confidence": "high"},
+             {"id": {{n["pracownia ceramiki"]}}, "category": "kids", "name": "Zajęcia ceramiki", "confidence": "medium"},
+             {"id": {{n["kwiaciarnia roza"]}}, "category": "kwiaty"}]
+            ```
+            """;
+        var parsed = (await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(phrases, answer))).Content.ReadFromJsonAsync<ParseResponse>())!;
+        Assert.Equal(2, parsed.Suggestions.Count);
+        Assert.Contains(parsed.Errors, e => e.Contains("nieznana kategoria „kwiaty”"));
+        Assert.All(parsed.Suggestions, x => Assert.True(x.Count > 0 && x.Total > 0));
+
+        var apply = await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput(parsed.Suggestions.Select(x => new ApplyItem(x.Phrase, x.CategoryId)).ToList()));
+        apply.EnsureSuccessStatusCode();
+        var bakery = (await http.GetFromJsonAsync<List<TxDto>>("/api/transactions?q=piekarnia"))!;
+        Assert.NotEmpty(bakery);
+        Assert.All(bakery, t => Assert.Equal("groceries", t.CategoryId));
+        Assert.Equal(["kwiaciarnia roza"], (await http.GetFromJsonAsync<List<MerchantInfo>>("/api/claude/merchants"))!.Select(m => m.Phrase));
+    }
+
+    [Fact]
+    public async Task Claude_endpoints_validate_input()
+    {
+        await ImportFamily();
+        Assert.Contains("Zaznacz co najmniej jedną", await (await http.PostAsJsonAsync("/api/claude/prompt", new PhrasesInput(["nie ma takiej"], null))).Content.ReadAsStringAsync());
+        Assert.Contains("Wklej odpowiedź", await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(["piekarnia jozefa"], " "))).Content.ReadAsStringAsync());
+        Assert.Contains("Nieznana kategoria", await (await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput([new("piekarnia jozefa", "income")]))).Content.ReadAsStringAsync());
+    }
 }
