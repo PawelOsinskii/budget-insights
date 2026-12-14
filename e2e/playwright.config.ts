@@ -10,7 +10,8 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  // Bez ponownych prób: testy idą po kolei na jednej bazie, powtórka zaczęłaby od już skonfigurowanego budżetu
+  retries: 0,
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
     baseURL: `http://localhost:${port}`,
