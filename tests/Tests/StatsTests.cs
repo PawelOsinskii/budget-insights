@@ -99,4 +99,19 @@ public class StatsTests
         Assert.True(plan.SequenceEqual(plan.OrderByDescending(p => p.Yearly)));
         Assert.Equal(plan.Count, plan.Select(p => p.Key).Distinct().Count());
     }
+
+    [Fact]
+    public void Net_amount_put_on_deposits_counts_payments_in_minus_capital_back()
+    {
+        Transaction Tx(string kind, string desc, decimal amount) =>
+            new() { Id = Guid.NewGuid(), Date = new DateOnly(2026, 4, 1), Kind = kind, Description = desc, Amount = amount, Account = "Bank", IsTransfer = true, CategoryId = Categories.Transfer };
+        var list = new[]
+        {
+            Tx("OPERACJE NA LOKATACH", "Zasil.lokaty 1234 Zlec. PRZYKLADOWY J", -10000m),
+            Tx("OPERACJE NA LOKATACH", "Zasil.lokaty 5678 Zlec. PRZYKLADOWY J", -5000m),
+            Tx("UZNANIE", "Kap. z lok. 1234", 10000m),
+            Tx("PRZELEW WŁASNY", "na wakacje", -2000m),   // zwykły przelew własny – nie lokata
+        };
+        Assert.Equal(5000m, Stats.DepositsNet(list));
+    }
 }

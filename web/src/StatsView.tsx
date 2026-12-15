@@ -29,6 +29,7 @@ export function StatsView({ categories, onPickMonth, onCategory }: {
         <Tile label="Średnio wpływy / mies." value={money(s.averageIncome)} />
         <Tile label="Średnio zostaje / mies." value={signed(s.averageBalance)} tone={s.averageBalance >= 0 ? 'good' : 'bad'} />
         <Tile label="Rocznie zostaje" value={signed(s.averageBalance * 12)} tone={s.averageBalance >= 0 ? 'good' : 'bad'} />
+        {s.depositsNet !== 0 && <Tile label={`W tym na lokaty (netto, ${s.months.length} mies.)`} value={signed(s.depositsNet)} />}
       </section>
 
       <section className="card">

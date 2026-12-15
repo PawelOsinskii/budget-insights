@@ -32,7 +32,7 @@ export type HeatRow = { categoryId: string; name: string; icon: string; values: 
 export type AnomalyCause = { categoryId: string; name: string; icon: string; amount: number; typical: number; extra: number }
 export type Anomaly = { year: number; month: number; expenses: number; typical: number; percent: number; causes: AnomalyCause[] }
 export type Stats = {
-  stats: { months: MonthTrend[]; heat: HeatRow[]; anomalies: Anomaly[]; averageExpenses: number; averageIncome: number; averageBalance: number }
+  stats: { months: MonthTrend[]; heat: HeatRow[]; anomalies: Anomaly[]; averageExpenses: number; averageIncome: number; averageBalance: number; depositsNet: number }
   people: { name: string; expenses: number; categories: { categoryId: string; amount: number }[] }[]
 }
 export type PlanEntry = { key: string; title: string; detail: string; yearly: number; categoryId: string | null; chosen: boolean }

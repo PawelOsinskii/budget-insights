@@ -82,4 +82,17 @@ public class CsvImportTests
         Assert.Equal("WSPOLNOTA MIESZKANIOWA DLUGA 1", t.Counterparty);
         Assert.Equal("8888", t.SubAccount);   // nasz rachunek z nagłówka, nie „#Numer konta” kontrahenta
     }
+
+    [Fact]
+    public void Unescaped_quote_inside_a_name_does_not_swallow_the_rest_of_the_file()
+    {
+        var text = "\"Data\",\"Opis\",\"Kwota\"\r\n" +
+            "\"2026-03-01\",\"RESTAURACJA  \"U KOWALA  , KRAKOW\",\"-10.0\"\r\n" +
+            "\"2026-03-02\",\"PIEKARNIA , KRAKOW\",\"-5.5\"\r\n" +
+            "\"2026-03-03\",\"Sklep \"\"Pod Lipa\"\"\",\"-3.0\"\r\n";
+        var r = CsvImport.Read(text, CsvImport.Preview(text).Guess!, "Karta");
+        Assert.Equal([-10m, -5.5m, -3m], r.Transactions.Select(t => t.Amount));
+        Assert.Equal("RESTAURACJA \"U KOWALA , KRAKOW", r.Transactions[0].Description);   // spacje scalone przy odczycie
+        Assert.Equal("Sklep \"Pod Lipa\"", r.Transactions[2].Description);
+    }
 }

@@ -25,7 +25,9 @@ public class OwnNames
 
     public IReadOnlyCollection<string> Pairs => pairs;
 
-    static readonly string[] OwnKinds = ["przelew wlasny", "przelew wewnetrzny", "przelew na rachunek wlasny", "przelew miedzy rachunkami"];
+    static readonly string[] OwnKinds = ["przelew wlasny", "przelew na rachunek wlasny", "przelew miedzy rachunkami"];
+    /// <summary>Przelew w obrębie banku – własny tylko wtedy, gdy kontrahent nosi imię domownika (inaczej to np. pensja).</summary>
+    static readonly string[] SameBankKinds = ["przelew wewnetrzny"];
 
     public static OwnNames Learn(IEnumerable<Transaction> all, IEnumerable<string> householdNames)
     {
@@ -38,7 +40,9 @@ public class OwnNames
         {
             if (t.Counterparty.Length == 0) continue;
             var text = Categories.Normalize($"{t.Description} {t.Kind}");
-            if (OwnKinds.Any(k => Categorizer.Matches(text, k)) && Pair(t.Counterparty) is { } p) set.Add(p);
+            if (Pair(t.Counterparty) is not { } p) continue;
+            if (OwnKinds.Any(k => Categorizer.Matches(text, k))) set.Add(p);
+            else if (SameBankKinds.Any(k => Categorizer.Matches(text, k)) && p.Split(' ').Any(first.Contains)) set.Add(p);
         }
         return new(set, first);
     }

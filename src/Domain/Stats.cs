@@ -13,7 +13,7 @@ public record Anomaly(int Year, int Month, decimal Expenses, decimal Typical, de
 public record PersonShare(string Name, decimal Expenses, IReadOnlyList<(string CategoryId, decimal Amount)> Categories);
 
 public record StatsView(IReadOnlyList<MonthTrend> Months, IReadOnlyList<HeatRow> Heat, IReadOnlyList<Anomaly> Anomalies,
-    decimal AverageExpenses, decimal AverageIncome, decimal AverageBalance);
+    decimal AverageExpenses, decimal AverageIncome, decimal AverageBalance, decimal DepositsNet = 0);
 
 /// <summary>Statystyki wielu miesięcy: mapa cieplna kategorii, nietypowe miesiące, ranking, porównanie osób.</summary>
 public static class Stats
@@ -32,9 +32,20 @@ public static class Stats
         var summaries = months.Select(m => Budget.Month(all, m.Year, m.Month)).ToList();
         var heat = Heat(summaries);
         var n = Math.Max(1, months.Count);
+        var inRange = all.Where(t => months.Contains((t.Date.Year, t.Date.Month)));
         return new(trend, heat, Anomalies(summaries),
-            Math.Round(trend.Sum(t => t.Expenses) / n, 2), Math.Round(trend.Sum(t => t.Income) / n, 2), Math.Round(trend.Sum(t => t.Balance) / n, 2));
+            Math.Round(trend.Sum(t => t.Expenses) / n, 2), Math.Round(trend.Sum(t => t.Income) / n, 2), Math.Round(trend.Sum(t => t.Balance) / n, 2),
+            DepositsNet(inRange));
     }
+
+    static readonly string[] Deposit = ["zasil.lokaty", "zasilenie lokaty", "zalozenie lokaty", "kap. z lok", "lokata", "lokaty", "lokat", "lokacie"];
+
+    /// <summary>
+    /// Ile netto trafiło na lokaty: wpłaty na lokaty minus zwroty kapitału z lokat. Przelewy własne nie są wydatkiem,
+    /// więc ta kwota już jest w „zostaje” – osobno pokazuje, ile z tego leży na lokatach.
+    /// </summary>
+    public static decimal DepositsNet(IEnumerable<Transaction> all) =>
+        -all.Where(t => t.IsTransfer && Deposit.Any(p => Categorizer.Matches(Categories.Normalize(t.Text), p))).Sum(t => t.Amount);
 
     /// <summary>Kategorie wydatków × miesiące, od największej sumy. Trend: ostatnie 3 miesiące wobec 3 wcześniejszych.</summary>
     public static IReadOnlyList<HeatRow> Heat(IReadOnlyList<MonthSummary> months)

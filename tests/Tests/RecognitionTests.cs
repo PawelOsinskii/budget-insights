@@ -163,4 +163,18 @@ public class RecognitionTests
     [Fact]
     public void Incoming_payout_from_a_payment_company_is_not_a_person() =>
         Assert.Equal(Categories.Income, Cat(T("PRZELEW PRZYCHODZĄCY", "/OPF/AU/123 wyplata", "STICHTING CUSTODIAN WORLDPAY", 300m)));
+
+    [Fact]
+    public void Same_bank_transfer_from_an_employer_is_income_not_an_own_transfer()
+    {
+        var salary = T("PP/PRZELEW WEWNĘTRZNY PRZYCHODZĄCY", "Wynagrodzenie 03/2026", "FIRMA PRZYKŁADOWA SPÓŁKA AKCYJNA UL. DŁUGA 1", 9000m);
+        var friend = T("PRZELEW WEWNĘTRZNY PRZYCHODZĄCY", "za bilety", "NOWAK ADAM UL. KRÓTKA 2", 300m);
+        var own = T("PRZELEW WEWNĘTRZNY PRZYCHODZĄCY", "oszczędności", "PRZYKŁADOWY JAN UL. DŁUGA 1", 500m);
+        var ownAgain = T("PRZELEW NA TELEFON", "BLIK", "JAN PRZYKŁADOWY", 200m);
+        Categorizer.Apply([salary, friend, own, ownAgain], [], ["Jan", "Maria"]);
+        Assert.Equal(Categories.Income, salary.CategoryId);
+        Assert.Equal(Categories.PeopleIn, friend.CategoryId);
+        Assert.Equal(Categories.Transfer, own.CategoryId);
+        Assert.Equal(Categories.Transfer, ownAgain.CategoryId);   // nazwisko poznane z przelewu w obrębie banku
+    }
 }

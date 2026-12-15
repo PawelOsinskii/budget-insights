@@ -10,7 +10,8 @@ public static class Merchants
     public static readonly IReadOnlyList<(string CategoryId, string[] Phrases)> Dictionary =
     [
         (Categories.Transfer, [
-            "przelew wlasny", "przelew wewnetrzny", "przelew na rachunek wlasny", "przelew miedzy rachunkami", "przelew srodkow wlasnych",
+            // „przelew wewnętrzny” to tylko przelew w obrębie banku (np. wypłata od pracodawcy w mBanku) – nie słownik, tylko imię i nazwisko
+            "przelew wlasny", "przelew na rachunek wlasny", "przelew miedzy rachunkami", "przelew srodkow wlasnych",
             "wczesn.spl.karty", "splata karty", "splata zadluzenia karty", "splata karty kredytowej",
             "zasil.lokaty", "zasilenie lokaty", "kap. z lok", "operacje na lokatach", "zalozenie lokaty", "lokata", "lokaty",
             "wymiana waluty", "kantor", "revolut**", "doladowanie revolut", "top-up", "topup", "zasilenie konta oszczednosciowego",

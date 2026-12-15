@@ -48,10 +48,12 @@ public static partial class CsvImport
             if (quoted)
             {
                 if (c == '"' && i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
-                else if (c == '"') quoted = false;
+                // Cudzysłów kończy pole tylko przed separatorem / końcem linii. Banki potrafią nie podwoić cudzysłowu
+                // w nazwie („RESTAURACJA "U KOWALA”) – wtedy to zwykły znak, a nie koniec pola (inaczej znika reszta pliku).
+                else if (c == '"' && (i + 1 == text.Length || text[i + 1] == delimiter || text[i + 1] == '\r' || text[i + 1] == '\n')) quoted = false;
                 else cell.Append(c);
             }
-            else if (c == '"') quoted = true;
+            else if (c == '"' && cell.ToString().Trim().Length == 0) quoted = true;
             else if (c == delimiter) { row.Add(cell.ToString().Trim()); cell.Clear(); }
             else if (c == '\n' || c == '\r')
             {
