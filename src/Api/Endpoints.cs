@@ -557,7 +557,8 @@ public static class Endpoints
         var all = await db.Transactions.ToListAsync();
         foreach (var t in all.Where(t => !t.CategoryManual)) t.IsTransfer = false;
         var transfers = Transfers.Detect(all.Where(t => !t.CategoryManual).ToList());
-        Categorizer.Apply(all, await db.UserRulesAsync());
+        var names = (await db.HouseholdAsync())?.People.Select(p => p.Name) ?? [];
+        Categorizer.Apply(all, await db.UserRulesAsync(), names);
         await db.SaveChangesAsync();
         return transfers;
     }

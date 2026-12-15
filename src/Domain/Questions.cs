@@ -12,7 +12,7 @@ public static class Questions
 {
     public const int MinRecurring = 4;
     public const decimal MinCash = 50m;
-    static readonly string[] Unclear = [Categories.Cash, Categories.Other];
+    static readonly string[] Unclear = [Categories.Cash, Categories.Other, Categories.People];
 
     /// <summary>Pytania od najważniejszych (największa kwota). Odrzucone klucze są pomijane.</summary>
     public static IReadOnlyList<Question> For(IEnumerable<Transaction> all, IReadOnlySet<string>? dismissed = null)
@@ -32,6 +32,7 @@ public static class Questions
             var cash = first.CategoryId == Categories.Cash;
             var name = Insights.Display(first);
             var what = cash ? $"wypłata gotówki {Insights.Money(g.Key.Amount)}" : $"{Insights.Money(g.Key.Amount)} dla: {name}";
+            if (first.CategoryId == Categories.People) what = $"przelew {Insights.Money(g.Key.Amount)} do: {name}";
             list.Add(new($"rec:{g.Key.Merchant}|{g.Key.Amount:0.00}", "recurring",
                 $"{Capitalize(cadence)} {what}",
                 $"{items.Count} razy od {first.Date:dd.MM.yyyy}, razem {Insights.Money(g.Key.Amount * items.Count)}. Co to jest? (np. korepetycje, kieszonkowe, sprzątanie)",

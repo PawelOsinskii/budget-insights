@@ -47,7 +47,8 @@ export function Setup({ household, onSaved }: { household: Household; onSaved: (
           {list.length > 2 && <button className="link danger" onClick={() => setPeople(x => x.filter((_, j) => j !== i))}>Usuń</button>}
         </div>)}
         {list.length < 8 && <button className="link" onClick={() => setPeople(x => [...x, { name: '' }])}>+ Dodaj osobę</button>}
-        <p className="muted">Przelewy między kontami tych osób (np. na wspólne wydatki) nie liczą się jako wydatek ani wpływ.</p>
+        <p className="muted">Przelewy między kontami tych osób (np. na wspólne wydatki) nie liczą się jako wydatek ani wpływ.
+          Wpisz imię i nazwisko (np. „Jan Kowalski”) – wtedy przelew do tej osoby z innego banku też będzie przelewem własnym.</p>
       </> : <label>Imię (opcjonalnie)
         <input placeholder="np. Paweł" value={list[0]?.name ?? ''} maxLength={40} onChange={e => setName(0, e.target.value)} />
       </label>}

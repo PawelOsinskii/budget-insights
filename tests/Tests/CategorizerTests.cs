@@ -20,7 +20,7 @@ public class CategorizerTests
 
     [Fact]
     public void Rule_phrase_respects_word_boundaries() =>
-        Assert.Equal(Categories.Other, Categorizer.For(Tx("REPUBLIKA KOSMETYKI"), []));
+        Assert.Equal(Categories.Other, Categorizer.For(Tx("REPUBLIKA ROMANA"), []));
 
     [Fact]
     public void User_rule_wins_over_default() =>

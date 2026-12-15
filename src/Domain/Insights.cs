@@ -14,7 +14,7 @@ public static class Insights
     /// <summary>Klucz kontrahenta: pierwsze dwa słowa bez cyfr (np. „ZABKA Z1234 WARSZAWA” → „zabka”).</summary>
     public static string Merchant(Transaction t)
     {
-        var words = Categories.Normalize(t.Counterparty.Length > 0 ? t.Counterparty : t.Description)
+        var words = Categories.Normalize(Source(t))
             .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !w.Any(char.IsDigit) && !Noise.Contains(w)).Take(2);
         return string.Join(' ', words);
     }
@@ -63,14 +63,18 @@ public static class Insights
     /// <summary>Czytelna nazwa: słowa bez cyfr i bez szumu („ZABKA Z8237 WARSZAWA PLATNOSC KARTA” → „Zabka Warszawa”).</summary>
     public static string Display(Transaction t)
     {
-        var src = t.Counterparty.Trim().Length > 0 ? t.Counterparty : t.Description;
+        var src = Source(t);
         var words = src.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(w => !w.Any(char.IsDigit) && !Noise.Contains(w.ToLowerInvariant().Trim('.', ',')))
+            .Where(w => w.Any(char.IsLetter) && !w.Any(char.IsDigit) && !Noise.Contains(w.ToLowerInvariant().Trim('.', ',')))
             .DistinctBy(w => w.ToLowerInvariant()).Take(3).Select(w => w.Length > 3 && w.All(c => !char.IsLower(c)) ? char.ToUpper(w[0]) + w[1..].ToLowerInvariant() : w);
         var s = string.Join(' ', words);
         if (s.Length == 0) s = src.Trim();
         return s.Length > 40 ? s[..40] : s;
     }
+
+    /// <summary>Skąd brać nazwę: kontrahent, opis, a gdy oba puste – rodzaj operacji z banku.</summary>
+    static string Source(Transaction t) =>
+        t.Counterparty.Trim().Length > 0 ? t.Counterparty : t.Description.Trim().Length > 0 ? t.Description : t.Kind;
 
     /// <summary>Podpowiedzi dla wybranego miesiąca (porównanie ze średnią z 3 poprzednich).</summary>
     public static IReadOnlyList<Insight> For(IReadOnlyList<Transaction> all, int year, int month)

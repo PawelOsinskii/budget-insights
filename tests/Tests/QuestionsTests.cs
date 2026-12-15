@@ -102,12 +102,12 @@ public class QuestionsTests
     }
 
     [Theory]
-    [InlineData("PIEKARNIA U JOZEFA", true)]
-    [InlineData("JOZEFA PIEKARNIA", true)]
-    [InlineData("PIEKARNIA U JOZEFINY", false)]
+    [InlineData("SMAKI U JOZEFA", true)]
+    [InlineData("JOZEFA SMAKI", true)]
+    [InlineData("SMAKI U JOZEFINY", false)]
     public void Multi_word_rule_matches_all_words_even_with_words_between(string party, bool match)
     {
-        var rules = new List<CategoryRule> { new("piekarnia jozefa", "groceries") };
+        var rules = new List<CategoryRule> { new("smaki jozefa", "groceries") };
         Assert.Equal(match ? "groceries" : Categories.Other, Categorizer.For(T(Start, -10, party), rules));
     }
 }

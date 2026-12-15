@@ -10,6 +10,9 @@ public static class Categories
     public const string Transfer = "transfer";
     public const string Cash = "cash";
 
+    public const string People = "people";
+    public const string PeopleIn = "people_in";
+
     /// <summary>Kategorie wbudowane. Essential – wydatki trudne do ograniczenia (podpowiedzi oszczędzania je pomijają).</summary>
     public static readonly IReadOnlyList<Category> All =
     [
@@ -29,41 +32,24 @@ public static class Categories
         new("education", "Edukacja i korepetycje", "📚"),
         new("kids", "Dzieci", "🧸"),
         new("pets", "Zwierzęta", "🐾"),
+        new("insurance", "Ubezpieczenia", "🛡️", Essential: true),
         new("loans", "Kredyty i raty", "🏦", Essential: true),
         new("savings", "Oszczędności i inwestycje", "🐷", Essential: true),
+        new("fees", "Opłaty, odsetki i podatki", "🧾"),
+        new("gambling", "Zakłady i gry losowe", "🎰"),
+        new(People, "Przelewy do osób", "👥"),
         new("cash", "Wypłaty gotówki", "💵"),
         new(Other, "Inne", "❔"),
         new(Income, "Wpływy", "💰", Income: true),
+        new(PeopleIn, "Przelewy od osób", "🤝", Income: true),
         new(Transfer, "Przelewy własne", "🔄"),
     ];
 
     public static Category Get(string? id) => All.FirstOrDefault(c => c.Id == id) ?? All.First(c => c.Id == Other);
 
-    /// <summary>Podstawowe reguły dla popularnych polskich sklepów i usług (można dodawać własne).</summary>
+    /// <summary>Wbudowany słownik firm i rodzajów operacji (Merchants) – własne reguły mają pierwszeństwo.</summary>
     public static readonly IReadOnlyList<CategoryRule> DefaultRules =
-    [
-        .. Rules("groceries", "biedronka", "lidl", "zabka", "auchan", "carrefour", "kaufland", "dino", "netto", "lewiatan", "stokrotka", "frisco", "aldi"),
-        .. Rules("restaurants", "restauracja", "pizza", "pizzeria", "trattoria", "pierogarnia", "kebab", "sushi", "mcdonald", "kfc", "burger king", "starbucks", "costa coffee", "pyszne.pl", "glovo", "wolt", "uber eats", "bistro", "kawiarnia", "cafe"),
-        .. Rules("bars", " pub", "bar ", "browar", "piwiarnia", "alkohole", "wine"),
-        .. Rules("sport", "multisport", "medicover sport", "decathlon", "silownia", "fitness", "gym", "basen", "squash", "orlik", "padel"),
-        .. Rules("fun", "kino", "cinema city", "multikino", "helios", "teatr", "ebilet", "eventim", "bilety", "kupbilet", "bowling", "escape"),
-        .. Rules("transport", "uber", "bolt", "free now", "jakdojade", "ztm", "pkp", "intercity", "koleje", "mpk", "flixbus"),
-        .. Rules("fuel", "orlen", "bp ", "shell", "circle k", "moya", "amic", "autostrada", "parking", "myjnia"),
-        .. Rules("home", "czynsz", "wspolnota mieszkaniowa", "pge", "tauron", "enea", "energa", "innogy", "veolia", "pgnig", "wodociagi", "orange", "play", "plus", "t-mobile", "upc", "vectra", "netia", "ikea", "castorama", "leroy merlin", "obi"),
-        .. Rules("subscriptions", "netflix", "spotify", "youtube premium", "hbo", "max.com", "disney", "canal+", "apple.com", "google one", "icloud", "chatgpt", "openai", "claude.ai", "anthropic", "xbox", "playstation", "amazon prime"),
-        .. Rules("health", "apteka", "rossmann", "hebe", "lux med", "luxmed", "medicover", "enel-med", "dentyst", "fryzjer", "barber"),
-        .. Rules("shopping", "allegro", "zalando", "amazon", "temu", "aliexpress", "shein", "reserved", "h&m", "zara", "cropp", "sinsay", "media expert", "rtv euro agd", "x-kom", "empik", "smyk"),
-        .. Rules("travel", "booking.com", "airbnb", "ryanair", "wizz", "lot.com", "hotel", "hostel", "lotnisko"),
-        .. Rules("education", "korepetycje", "szkola jezykowa", "kurs ", "udemy", "czesne", "uczelnia"),
-        .. Rules("kids", "przedszkole", "zlobek", "zajecia dodatkowe", "kieszonkowe"),
-        .. Rules("pets", "weterynarz", "zooplus", "maxi zoo", "kakadu"),
-        .. Rules("loans", "splata raty", "rata kredytu", "kredyt hipoteczny", "leasing"),
-        .. Rules("savings", "lokata", "konto oszczednosciowe", "ppk", "obligacje", "xtb", "inwestycje"),
-        .. Rules("cash", "wyplata z bankomatu", "wypłata z bankomatu", "bankomat", "atm"),
-        .. Rules(Income, "wynagrodzenie", "pensja", "premia", "zwrot podatku"),
-    ];
-
-    static IEnumerable<CategoryRule> Rules(string categoryId, params string[] phrases) => phrases.Select(p => new CategoryRule(p, categoryId));
+        Merchants.Dictionary.SelectMany(d => d.Phrases.Select(p => new CategoryRule(p, d.CategoryId))).ToList();
 
     /// <summary>Tekst do porównań: małe litery, bez polskich znaków, pojedyncze spacje.</summary>
     public static string Normalize(string s)
@@ -83,49 +69,109 @@ public static class Categories
     }
 }
 
-/// <summary>Nadawanie kategorii według reguł (własne mają pierwszeństwo, potem najdłuższa pasująca fraza).</summary>
+/// <summary>
+/// Nadawanie kategorii: własne reguły → słownik firm i rodzajów operacji → przelew do siebie (Twoje imię i nazwisko)
+/// → przelew do / od osoby prywatnej → „Inne” / „Wpływy”. Reguła wpływu nie trafia do wydatku.
+/// </summary>
 public static class Categorizer
 {
-    public static string For(Transaction t, IReadOnlyList<CategoryRule> userRules)
+    public static string For(Transaction t, IReadOnlyList<CategoryRule> userRules, OwnNames? own = null)
     {
         if (t.IsTransfer) return Categories.Transfer;
         var text = Categories.Normalize(t.Text);
         var match = Best(text, t.Amount, userRules) ?? Best(text, t.Amount, Categories.DefaultRules);
         if (match is not null) return match.CategoryId;
+        if (own is not null && own.Matches(t)) return Categories.Transfer;
+        if (People.IsPersonTransfer(t)) return t.Amount > 0 ? Categories.PeopleIn : Categories.People;
         return t.Amount > 0 ? Categories.Income : Categories.Other;
     }
 
     /// <summary>Reguły z kwotą (dokładniejsze) przed regułami bez kwoty, potem najdłuższa fraza.</summary>
-    static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules) =>
-        rules.Where(r => r.Phrase.Trim().Length > 0 && Matches(text, r.Phrase) && (r.Amount is null || r.Amount == Math.Abs(amount)))
-            .OrderByDescending(r => r.Amount is not null).ThenByDescending(r => r.Phrase.Trim().Length).FirstOrDefault();
+    static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules)
+    {
+        CategoryRule? best = null;
+        foreach (var r in Candidates(text, rules))
+        {
+            if (r.Amount is not null && r.Amount != Math.Abs(amount)) continue;
+            if (amount < 0 && Categories.Get(r.CategoryId).Income) continue;
+            if (best is not null && !Better(r, best)) continue;
+            if (!Matches(text, r.Phrase)) continue;
+            best = r;
+        }
+        return best;
+    }
+
+    static bool Better(CategoryRule r, CategoryRule best) =>
+        r.Amount is not null && best.Amount is null
+        || (r.Amount is null) == (best.Amount is null) && r.Phrase.Trim().Length > best.Phrase.Trim().Length;
 
     /// <summary>
-    /// Fraza jest w tekście jako ciągły fragment albo – gdy ma kilka wyrazów – każdy jej wyraz jest w tekście jako cały wyraz
-    /// („piekarnia jozefa” pasuje do „PIEKARNIA U JOZEFA”).
+    /// Duży słownik: tylko reguły, których pierwszy wyraz zaczyna się tak jak któryś wyraz tekstu (indeks po 2–3 pierwszych znakach).
+    /// Małe listy (własne reguły) – wszystkie.
     /// </summary>
-    static bool Matches(string text, string phrase)
+    static IEnumerable<CategoryRule> Candidates(string text, IReadOnlyList<CategoryRule> rules)
     {
-        var (whole, words) = Prepared.GetOrAdd(phrase, p => (Phrase(p),
-            p.StartsWith(' ') || p.EndsWith(' ') ? [] : Categories.Normalize(p).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => ' ' + w + ' ').ToArray()));
-        if (text.Contains(whole, StringComparison.Ordinal)) return true;
+        if (rules.Count < 50) return rules;
+        var index = Indexes.GetValue(rules, BuildIndex);
+        var result = new HashSet<CategoryRule>();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!char.IsLetterOrDigit(text[i]) && text[i] != '*') continue;
+            if (i > 0 && char.IsLetterOrDigit(text[i - 1])) continue;
+            for (var len = 2; len <= 3 && i + len <= text.Length; len++)
+                if (index.TryGetValue(text.Substring(i, len), out var list)) result.UnionWith(list);
+        }
+        return result;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<CategoryRule>, Dictionary<string, List<CategoryRule>>> Indexes = new();
+
+    static Dictionary<string, List<CategoryRule>> BuildIndex(IReadOnlyList<CategoryRule> rules)
+    {
+        var d = new Dictionary<string, List<CategoryRule>>();
+        foreach (var r in rules)
+        {
+            var n = Categories.Normalize(r.Phrase).Trim();
+            if (n.Length == 0) continue;
+            var key = n[..Math.Min(3, n.Length)];
+            if (!d.TryGetValue(key, out var list)) d[key] = list = [];
+            list.Add(r);
+        }
+        return d;
+    }
+
+    /// <summary>
+    /// Fraza zaczyna wyraz w tekście (krótka – do 4 znaków – musi być całym wyrazem, więc „obi” nie łapie „MOBILE”),
+    /// albo – gdy ma kilka wyrazów – każdy jej wyraz jest w tekście jako cały wyraz („smaki jozefa” pasuje do „SMAKI U JOZEFA”).
+    /// </summary>
+    public static bool Matches(string text, string phrase)
+    {
+        var (whole, words) = Prepared.GetOrAdd(phrase, p => (Categories.Normalize(p).Trim(),
+            Categories.Normalize(p).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => ' ' + w + ' ').ToArray()));
+        if (whole.Length == 0) return false;
+        for (var i = text.IndexOf(whole, StringComparison.Ordinal); i >= 0; i = text.IndexOf(whole, i + 1, StringComparison.Ordinal))
+        {
+            if (i > 0 && char.IsLetterOrDigit(text[i - 1])) continue;
+            var end = i + whole.Length;
+            if (whole.Length <= 4 && end < text.Length && char.IsLetter(text[end])) continue;
+            return true;
+        }
         return words.Length > 1 && words.All(w => text.Contains(w, StringComparison.Ordinal));
     }
 
     /// <summary>Frazy reguł po normalizacji – liczone raz, nie przy każdej operacji.</summary>
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Whole, string[] Words)> Prepared = new();
 
-    /// <summary>Fraza z zachowaniem spacji brzegowych (np. „ pub” nie łapie „republika”).</summary>
-    static string Phrase(string p)
-    {
-        var n = Categories.Normalize(p).Trim();
-        return (p.StartsWith(' ') ? " " : "") + n + (p.EndsWith(' ') ? " " : "");
-    }
-
     /// <summary>Kategoryzuje wszystkie operacje bez kategorii ustawionej ręcznie.</summary>
-    public static void Apply(IEnumerable<Transaction> list, IReadOnlyList<CategoryRule> userRules)
+    public static void Apply(IEnumerable<Transaction> list, IReadOnlyList<CategoryRule> userRules, IEnumerable<string>? householdNames = null)
     {
-        foreach (var t in list.Where(t => !t.CategoryManual)) t.CategoryId = For(t, userRules);
+        var all = list as IReadOnlyCollection<Transaction> ?? list.ToList();
+        var own = OwnNames.Learn(all, householdNames ?? []);
+        foreach (var t in all.Where(t => !t.CategoryManual))
+        {
+            t.CategoryId = For(t, userRules, own);
+            if (t.CategoryId == Categories.Transfer) t.IsTransfer = true;
+        }
     }
 
     /// <summary>Propozycja reguły po ręcznej zmianie kategorii: nazwa kontrahenta (albo początek opisu).</summary>

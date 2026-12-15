@@ -6,7 +6,7 @@ namespace Domain;
 
 /// <summary>Które kolumny CSV są czym (numery od 0). Amount albo para Debit/Credit.</summary>
 public record CsvMapping(int Date, int Description, int? Amount = null, int? Counterparty = null, int? Debit = null, int? Credit = null,
-    int? Currency = null, int HeaderRow = 0);
+    int? Currency = null, int HeaderRow = 0, int? Kind = null, int? SubAccount = null);
 
 public record CsvPreview(char Delimiter, IReadOnlyList<string> Header, IReadOnlyList<IReadOnlyList<string>> Rows, CsvMapping? Guess);
 public record ImportResult(IReadOnlyList<Transaction> Transactions, IReadOnlyList<string> Errors);
@@ -21,6 +21,8 @@ public static partial class CsvImport
     static readonly string[] DebitNames = ["obciazenia", "wydatki", "debit", "wyplaty"];
     static readonly string[] CreditNames = ["uznania", "wplywy", "credit", "wplaty"];
     static readonly string[] CurrencyNames = ["waluta", "currency"];
+    static readonly string[] KindNames = ["rodzaj transakcji", "typ transakcji", "rodzaj operacji", "typ operacji", "type"];
+    static readonly string[] SubAccountNames = ["numer rachunku/karty", "numer rachunku", "nr rachunku", "numer konta", "rachunek/karta"];
 
     public static string Decode(byte[] bytes)
     {
@@ -95,7 +97,7 @@ public static partial class CsvImport
             var party = Find(PartyNames);
             if (date is null || (amount is null && (debit is null || credit is null)) || (desc is null && party is null)) continue;
             return new CsvMapping(date.Value, desc ?? party!.Value, amount, desc is null ? null : party, amount is null ? debit : null,
-                amount is null ? credit : null, Find(CurrencyNames), r);
+                amount is null ? credit : null, Find(CurrencyNames), r, Find(KindNames), FindExact(h, SubAccountNames));
         }
         return null;
     }
@@ -124,10 +126,26 @@ public static partial class CsvImport
                 Currency = currency.Length == 3 ? currency : "PLN",
                 Description = Clean(Cell(m.Description)),
                 Counterparty = Clean(Cell(m.Counterparty)),
+                Kind = Clean(Cell(m.Kind)),
+                SubAccount = SubAccountId(Cell(m.SubAccount)),
                 Account = account,
             });
         }
         return new(list, errors);
+    }
+
+    /// <summary>Tylko dokładna nazwa kolumny („Na konto/Z konta” to konto kontrahenta, nie nasze).</summary>
+    static int? FindExact(List<string> header, string[] names)
+    {
+        foreach (var n in names) { var i = header.FindIndex(x => x == n); if (i >= 0) return i; }
+        return null;
+    }
+
+    /// <summary>Krótki identyfikator rachunku: ostatnie 4 cyfry („PL22 1160 … 0739” → „0739”, „4249 XXXX XXXX 1234” → „1234”).</summary>
+    public static string SubAccountId(string s)
+    {
+        var digits = new string(s.Where(char.IsDigit).ToArray());
+        return digits.Length >= 4 ? digits[^4..] : Clean(s);
     }
 
     static string Clean(string s) => SpacesRegex().Replace(s, " ").Trim();
@@ -157,5 +175,5 @@ public static partial class CsvImport
     [GeneratedRegex(@"\s+")] private static partial Regex SpacesRegex();
 
     /// <summary>Klucz do wykrywania duplikatów przy ponownym wgraniu tego samego wyciągu.</summary>
-    public static string Key(Transaction t) => $"{t.Account}|{t.Date:yyyy-MM-dd}|{t.Amount:0.00}|{Categories.Normalize(t.Text).Trim()}";
+    public static string Key(Transaction t) => $"{t.Account}|{t.Date:yyyy-MM-dd}|{t.Amount:0.00}|{Categories.Normalize($"{t.Counterparty} {t.Description}").Trim()}";
 }

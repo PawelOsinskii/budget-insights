@@ -4,12 +4,16 @@ import { ClaudeCard } from './ClaudeCard'
 import { money2 } from './format'
 import type { Category, Question, SplitPart } from './types'
 
+/** Pytania pokazywane partiami – przy pierwszym imporcie może ich być kilkaset. */
+const PAGE = 30
+
 const KIND: Record<Question['kind'], string> = { recurring: '🔁 Powtarza się', cash: '💵 Gotówka', unknown: '❔ Nieznana firma' }
 
 /** Kolejka „Do wyjaśnienia”: na co poszła gotówka, co to za regularne przelewy, co to za firma. */
 export function Questions({ categories, onChanged }: { categories: Category[]; onChanged: () => void }) {
   const [list, setList] = useState<Question[] | null>(null)
   const [done, setDone] = useState<string[]>([])
+  const [shown, setShown] = useState(PAGE)
   const load = () => api.questions().then(setList)
   useEffect(() => { load() }, [])
   const expense = categories.filter(c => !c.income && c.id !== 'transfer' && c.id !== 'cash' && c.id !== 'other')
@@ -25,7 +29,9 @@ export function Questions({ categories, onChanged }: { categories: Category[]; o
         i nieznane firmy. Najpierw te, które najbardziej zmieniają obraz budżetu.</p>
       {done.length > 0 && <ul className="log">{done.map((d, i) => <li key={i}>{d}</li>)}</ul>}
       {list.length === 0 ? <p className="ok">✅ Wszystko wyjaśnione.</p> :
-        <ul className="questions">{list.map(q => <QuestionCard key={q.key} q={q} categories={expense} onDone={after} />)}</ul>}
+        <ul className="questions">{list.slice(0, shown).map(q => <QuestionCard key={q.key} q={q} categories={expense} onDone={after} />)}</ul>}
+      {list.length > shown && <button className="link" onClick={() => setShown(s => s + PAGE)}>
+        Pokaż kolejne ({Math.min(PAGE, list.length - shown)} z {list.length - shown} pozostałych)</button>}
     </section>
   </>)
 }

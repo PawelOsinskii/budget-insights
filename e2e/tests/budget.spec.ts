@@ -208,13 +208,13 @@ test('rozpoznaj z Claude: polecenie bez kwot, wklejona odpowiedź, podgląd z po
 
   // Odpowiedź „od Claude”: piekarnia pewna, ceramika niepewna (domyślnie odznaczona), kwiaciarnia – „nie wiem”
   await card.getByLabel('Odpowiedź Claude').fill(`Proszę:\n\`\`\`json\n[
-    {"id": ${id('Piekarnia')}, "category": "groceries", "name": "piekarnia", "confidence": "high"},
-    {"id": ${id('Ceramiki')}, "category": "fun", "name": "pracownia ceramiki", "confidence": "low"},
-    {"id": ${id('Kwiaciarnia')}, "category": "other", "confidence": "low"}]\n\`\`\``)
+    {"id": ${id('Smaki')}, "category": "groceries", "name": "piekarnia", "confidence": "high"},
+    {"id": ${id('Glinka')}, "category": "fun", "name": "pracownia glinka", "confidence": "low"},
+    {"id": ${id('Rozany')}, "category": "other", "confidence": "low"}]\n\`\`\``)
   await card.getByRole('button', { name: /Pokaż podgląd/ }).click()
   const rows = card.locator('.preview li')
   await expect(rows).toHaveCount(2)
-  const ceramics = rows.filter({ hasText: 'Ceramiki' })
+  const ceramics = rows.filter({ hasText: 'Glinka' })
   await expect(ceramics).toContainText('niepewne')
   await expect(ceramics.getByRole('checkbox')).not.toBeChecked()
   // Poprawka: ceramika to zajęcia dziecka
@@ -225,7 +225,7 @@ test('rozpoznaj z Claude: polecenie bez kwot, wklejona odpowiedź, podgląd z po
   await expect(card.locator('.pick li')).toHaveCount(1)
 
   await page.getByRole('button', { name: /Reguły/ }).click()
-  await expect(page.locator('.accounts li', { hasText: 'pracownia ceramiki' })).toContainText('Dzieci')
+  await expect(page.locator('.accounts li', { hasText: 'pracownia glinka' })).toContainText('Dzieci')
 })
 
 test('symulator: ograniczenie kategorii o 50% pokazuje roczną oszczędność', async ({ page }) => {

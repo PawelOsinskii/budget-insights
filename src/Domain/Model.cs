@@ -11,6 +11,10 @@ public class Transaction
     public string Counterparty { get; set; } = "";
     /// <summary>Konto / bank, z którego pochodzi wyciąg (np. „mBank – konto osobiste”).</summary>
     public string Account { get; set; } = "";
+    /// <summary>Rachunek lub karta w obrębie jednego wyciągu (np. Millennium: konto, karta kredytowa, oszczędnościowe – w jednym pliku).</summary>
+    public string SubAccount { get; set; } = "";
+    /// <summary>Rodzaj operacji z banku (np. „PRZELEW NA TELEFON”, „PŁATNOŚĆ KARTĄ”, „WCZEŚN.SPŁ.KARTY”).</summary>
+    public string Kind { get; set; } = "";
     public string? CategoryId { get; set; }
     /// <summary>Kategoria ustawiona ręcznie – reguły jej nie nadpisują.</summary>
     public bool CategoryManual { get; set; }
@@ -20,7 +24,7 @@ public class Transaction
     public bool IsExpense => Amount < 0 && !IsTransfer;
     public bool IsIncome => Amount > 0 && !IsTransfer;
     /// <summary>Tekst, po którym działają reguły i rozpoznawanie kontrahenta.</summary>
-    public string Text => $"{Counterparty} {Description}".Trim();
+    public string Text => $"{Counterparty} {Description} {Kind}".Trim();
 }
 
 public record Category(string Id, string Name, string Icon, bool Income = false, bool Essential = false);

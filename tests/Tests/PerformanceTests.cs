@@ -48,7 +48,7 @@ public class PerformanceTests(ITestOutputHelper output)
 
         var transfers = Time("Przelewy własne", () => Transfers.Detect(all), 2);
         Assert.Equal(all.Count(t => t.Description.Contains("PRZELEW WLASNY") || t.Description.Contains("Top-up") || t.Description.Contains("WSPOLNE WYDATKI")), transfers);
-        Time("Kategorie", () => { Categorizer.Apply(all, [new("piekarnia jozefa", "groceries"), new("bankomat pko", "education", 200m)]); return 0; }, 2);
+        Time("Kategorie", () => { Categorizer.Apply(all, [new("smaki jozefa", "groceries"), new("bankomat pko", "education", 200m)]); return 0; }, 2);
         Time("Przegląd miesiąca", () => Budget.Month(all, 2026, 11), 1);
         Time("Trend miesięcy", () => Budget.Trend(all), 1);
         Time("Podpowiedzi", () => Insights.For(all, 2026, 11), 2);

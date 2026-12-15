@@ -1,0 +1,193 @@
+namespace Domain;
+
+/// <summary>
+/// Wbudowany słownik: popularne polskie (i europejskie) sieci, usługi oraz rodzaje operacji bankowych → kategoria.
+/// Frazy pasują od początku wyrazu; krótkie (do 4 znaków) tylko jako cały wyraz („obi” nie łapie „MOBILE”).
+/// Wiele wyrazów – każdy musi wystąpić jako cały wyraz.
+/// </summary>
+public static class Merchants
+{
+    public static readonly IReadOnlyList<(string CategoryId, string[] Phrases)> Dictionary =
+    [
+        (Categories.Transfer, [
+            "przelew wlasny", "przelew wewnetrzny", "przelew na rachunek wlasny", "przelew miedzy rachunkami", "przelew srodkow wlasnych",
+            "wczesn.spl.karty", "splata karty", "splata zadluzenia karty", "splata karty kredytowej",
+            "zasil.lokaty", "zasilenie lokaty", "kap. z lok", "operacje na lokatach", "zalozenie lokaty", "lokata", "lokaty",
+            "wymiana waluty", "kantor", "revolut**", "doladowanie revolut", "top-up", "topup", "zasilenie konta oszczednosciowego",
+            "przelew na konto oszczednosciowe", "przelew z konta oszczednosciowego"]),
+        ("groceries", [
+            "biedronka", "jmp s.a", "lidl", "zabka", "auchan", "carrefour", "kaufland", "dino", "netto", "lewiatan", "stokrotka", "frisco",
+            "aldi", "polomarket", "intermarche", "spolem", "delikatesy", "mini europa", "topaz", "chata polska", "eurospar", "spar", "groszek",
+            "leclerc", "makro cash", "makro", "selgros", "piekarnia", "putka", "lubaszka", "warzywniak", "miesny", "wedliny",
+            "rzeznik", "sklep spozywczy", "spozywczy", "freshmarket", "fresh market", "odido", "1minute", "hala mirowska", "bazar", "targowisko",
+            "carrefour express", "abc sklep", "kaufland", "sklep warzywny", "owoce i warzywa", "eko market", "organic", "bio planet",
+            "piotr i pawel delikatesy", "polo market", "dino polska", "prim market", "e.leclerc", "mercadona", "rewe",
+            "edeka", "billa", "tesco", "k-market", "k-supermarket", "s-market", "prisma", "alepa", "coop", "kiwi minipris"]),
+        ("restaurants", [
+            "restauracja", "restaurant", "restaurace", "ristorante", "ravintola", "trattoria", "osteria", "pizzeria", "pizza", "pierogarnia",
+            "kebab", "kebap", "sushi", "ramen", "bistro", "kawiarnia", "cafe", "caffe", "coffee", "kawa", "mcdonald", "kfc", "burger king",
+            "burger", "starbucks", "costa coffee", "pyszne.pl", "glovo", "wolt", "uber eats", "bolt food", "north fish", "sphinx", "pizza hut",
+            "dominos", "da grasso", "telepizza", "subway", "popeyes", "max premium burgers", "bar mleczny", "stolowka", "food", "kuchnia",
+            "grill", "tandoori", "curry", "wok", "pasta", "manekin", "green caffe nero", "lody", "grycan", "cukiernia", "gastro",
+            "jadlodajnia", "karczma", "gospoda", "zajazd", "tawerna", "steak", "bubble tea", "compass group", "sodexo",
+            "brasserie", "taqueria", "salad story", "vapiano", "zahir", "bafra", "amrit", "thai", "pho", "dumpling", "bagel", "bakery",
+            "nalesnik", "cukiern", "naleśnikarnia", "frytki", "hot dog", "lodziarnia", "cukiernia", "donut", "dunkin", "tchibo cafe", "pret a manger",
+            "wawel cafe", "blikle", "etno cafe", "cafe nero", "so coffee", "bistro", "kanapki", "catering",
+            "foodtruck", "food truck", "jedzenie", "obiad", "lunch", "kuchnia polska", "pierogi", "zapiekanki", "mcd", "pizzahut"]),
+        ("bars", [
+            "pub", "bar", "browar", "piwiarnia", "alkohole", "alkohol", "wine", "winiarnia", "wino", "cocktail", "drink", "beer", "piwo",
+            "duzy ben", "monopolowy", "pijalnia", "piviarnia", "pivnice", "irish pub", "craft beer", "wodka", "whisky", "nightclub", "dyskoteka", "klub muzyczny",
+            "pub & restaurant", "beer house", "alkohole swiata", "carrefour wina"]),
+        ("sport", [
+            "multisport", "medicover sport", "decathlon", "silownia", "fitness", "gym", "basen", "aqua sport", "squash", "orlik", "padel",
+            "tenis", "kort", "crossfit", "joga", "yoga", "zdrofit", "calypso", "jatomi", "mcfit", "smartgym", "fabryka formy",
+            "training", "trening", "intersport", "go sport", "martes sport", "sportisimo", "4f", "nike", "adidas", "puma", "mma", "lodowisko", "skipass", "ski pass", "stok", "wyciag", "rowerowy", "rowery", "runmageddon", "maraton",
+            "polmaraton", "bieg", "zapisy na bieg", "pzss", "strzelnica", "wspinaczka", "scianka", "climbing", "benefit systems",
+            "fitprofit", "ok system", "klub sportowy", "akademia sportu", "sport", "sportowy", "trampoliny", "basenowy", "wodny park",
+            "kregielnia sportowa", "pilates", "taniec", "szkola tanca", "golf", "fight club", "jezdziectwo", "stadnina"]),
+        ("fun", [
+            "kino", "cinema city", "multikino", "helios", "cinema", "teatr", "ebilet", "eventim", "bilety", "kupbilet", "bowling", "escape",
+            "muzeum", "museum", "museo", "musee", "ogrod zoologiczny", "park rozrywki", "energylandia", "legoland", "koncert", "festiwal",
+            "opera", "filharmonia", "stadion", "uefa", "fifa", "roboticket", "enigoo", "goout", "biletyna", "going.", "ticketmaster",
+            "tickets", "ticket", "entradas", "compra de entradas", "sagrada familia", "atletico de madrid", "fc internazionale", "calcio",
+            "brescia calcio", "real madrid", "fc barcelona", "barca store", "widzew", "legia", "lech poznan", "wisla krakow", "cracovia",
+            "slask wroclaw", "jagiellonia", "polski zwiazek pilki", "pzpn", "steam", "paintball", "gokart", "karting", "kregielnia",
+            "bilard", "park trampolin", "jump world", "wesole miasteczko", "aquapark", "atrakcja", "zwiedzanie", "wycieczka", "excursion",
+            "tour", "planetarium", "kopernik", "zamek krolewski", "kopalnia soli", "termy", "spa resort", "suntago", "park wodny",
+            "zoo", "oceanarium", "akwarium", "escape room", "quiz", "karaoke", "gry", "game", "games", "nintendo", "epic games",
+            "riot", "blizzard", "ea.com", "gog.com"]),
+        ("transport", [
+            "uber", "bolt", "free now", "freenow", "jakdojade", "ztm", "pkp", "intercity", "koleje mazowieckie", "koleje", "skm", "wkd",
+            "mpk", "flixbus", "polregio", "leo express", "regiojet", "mobilet", "mobile-traffic-data", "skycash", "biletu miejskiego",
+            "bilet miejski", "metro", "taxi", "taksowka", "itaxi", "vr-yhtyma", "hsl", "renfe", "trenitalia", "deutsche bahn", "db bahn",
+            "oebb", "ceske drahy", "tfl", "lime", "tier", "dott", "hulajnoga", "veturilo", "nextbike", "panek", "traficar", "4mobility",
+            "click2go", "ns amsterdam", "ns international", "sncf", "eurostar", "transport publiczny", "komunikacja miejska", "bilkom",
+            "koleo", "e-podroznik", "polski bus", "autobus", "pks", "bus", "przewoz osob", "tramwaj", "cabify", "lyft", "blablacar",
+            "gtv bus", "lux express", "sindbad", "ecolines", "rejs", "prom", "stena line", "polferries", "unity line", "tallink", "viking line"]),
+        ("fuel", [
+            "orlen", "bp", "shell", "circle k", "moya", "amic", "lotos", "mol", "totalenergies", "total energies", "avia", "huzar", "stacja paliw",
+            "paliwo", "paliwa", "autostrada", "autostrady", "e-toll", "etoll", "viatoll", "parking", "parkomat", "strefa platnego parkowania",
+            "oplata za parking", "zdm.waw.pl", "parklot", "myjnia", "car wash", "carwash", "detailing", "wulkanizacja", "opony", "warsztat",
+            "mechanik", "inter cars", "autoczesci", "auto czesci", "auto", "oil", "tankowanie", "lpg", "przeglad techniczny",
+            "stacja kontroli", "esso", "aral", "omv", "eni", "agip", "q8", "repsol", "neste", "st1", "teboil", "abc parking", "apcoa",
+            "skycash parking", "mpay", "oplata drogowa", "vinieta", "viniety", "winieta", "dalnice",
+            "autoservis", "serwis samochodowy", "norauto", "feu vert", "oponeo", "carglass", "autolaweta", "holowanie"]),
+        ("home", [
+            "czynsz", "wspolnota mieszkaniowa", "wspolnota", "spoldzielnia", "pge", "tauron", "enea", "energa", "innogy", "e.on", "eon",
+            "eonp", "veolia", "pgnig", "polskie gornictwo", "wodociagi", "mpwik", "fortum", "orange", "play", "plus", "polkomtel", "p4 sp", "t-mobile",
+            "upc", "vectra", "netia", "inea", "multimedia polska", "toya", "polsat box", "cyfrowy polsat", "nju", "heyah", "virgin mobile",
+            "ikea", "castorama", "leroy merlin", "leroy-merlin", "leroy", "obi", "bricomarche", "jysk", "agata meble", "black red white",
+            "brw", "mrowka", "bricoman", "praktiker", "home&you", "homla", "duka", "administracja", "zarzadca", "zarzad nieruchomosci",
+            "smieci", "odpady", "oplata za gospodarowanie odpadami", "podatek od nieruchomosci", "ogrzewanie", "mpec", "ciepło", "cieplo",
+            "wynajem mieszkania", "najem", "prad", "gaz", "woda", "urzad miasta", "urzad gminy", "prezydent miasta",
+            "sprzatanie", "pranie", "pralnia", "hydraulik", "elektryk", "meble", "kuchnie", "dekoria", "salony agata", "komfort",
+            "westwing", "pepco home", "jula", "hornbach", "bauhaus", "majster", "budowlany", "farby", "dulux", "abc dom", "dom i ogrod",
+            "ogrodniczy", "kwiaty doniczkowe", "telewizja", "abonament rtv", "ochrona", "monitoring", "domofon", "winda",
+            "ubezpieczenie mieszkania", "electricity"]),
+        ("subscriptions", [
+            "netflix", "spotify", "youtube", "hbo", "max.com", "disney", "canal+", "apple.com", "apple.com/bill", "google one",
+            "google storage", "google play", "icloud", "chatgpt", "openai", "claude.ai", "anthropic", "xbox", "playstation", "amazon prime",
+            "prime video", "skyshowtime", "player.pl", "polsat go", "viaplay", "tidal", "deezer", "audible", "storytel", "legimi", "empik go",
+            "bookbeat", "microsoft", "office 365", "adobe", "dropbox", "nordvpn", "canva", "duolingo", "patreon", "twitch", "dazn",
+            "eleven sports", "ipla", "wp pilot", "linkedin", "github", "jetbrains", "1password", "proton", "midjourney", "notion",
+            "apple music", "app store", "itunes", "subskrypcja", "subscription", "abonament", "tinder", "badoo",
+            "medium.com", "substack", "onet premium", "wyborcza", "rzeczpospolita", "gazeta", "newsweek", "kindle"]),
+        ("health", [
+            "apteka", "pharmacy", "rossmann", "hebe", "super-pharm", "superpharm", "doz", "gemini", "dr.max", "dr max", "ziko", "cefarm",
+            "lux med", "luxmed", "medicover", "enel-med", "enelmed", "dentyst", "stomatolog", "dental", "przychodnia", "szpital", "klinika",
+            "lekarz", "gabinet", "fizjoterapia", "fizjoterapeuta", "rehabilitacja", "okulist", "optyk", "vision express", "laboratorium",
+            "diagnostyka", "alab", "synevo", "fryzjer", "barber", "kosmetyczka", "kosmetyczny", "salon urody", "manicure", "spa", "masaz",
+            "tatuaz", "tattoo", "douglas", "sephora", "notino", "inglot", "natura", "drogeria", "psycholog", "psychoterapia", "invimed",
+            "retina", "medyczne", "medyczny", "medical", "clinic", "zdrowie", "badania", "usg", "rezonans", "ortopeda", "dermatolog",
+            "ginekolog", "pediatra", "znanylekarz", "znany lekarz", "doz.pl", "suplement", "olimp sport nutrition", "myprotein", "kosmetyki",
+            "beauty", "nail", "paznokcie", "brwi", "rzesy", "solarium", "depilacja", "kosmetologia", "estetyczna", "optometrysta",
+            "okulary", "soczewki", "lensy", "hospital", "farmacia", "apotheke", "apteekki", "pharmacie"]),
+        ("shopping", [
+            "allegro", "zalando", "amazon", "temu", "aliexpress", "shein", "reserved", "h&m", "zara", "cropp", "sinsay", "mohito",
+            "ccc", "deichmann", "eobuwie", "modivo", "answear", "lpp", "media expert", "media markt", "rtv euro agd", "euro rtv", "x-kom",
+            "komputronik", "morele", "neonet", "empik", "pepco", "action", "tk maxx", "tkmaxx", "primark", "kik", "half price", "dealz",
+            "flying tiger", "vinted", "olx", "ebay", "shopify", "etsy", "zara home", "orsay", "bershka", "pull&bear", "stradivarius",
+            "massimo dutti", "mango", "c&a", "new yorker", "big star", "diverse", "wittchen", "apart", "pandora", "w.kruk",
+            "ryłko", "rylko", "gino rossi", "galeria", "centrum handlowe", "outlet", "sklep internetowy",
+            "ikea food", "apple store", "istore", "cortland", "samsung", "xiaomi", "lenovo", "dell", "euro.com.pl", "mediaexpert",
+            "ceneo", "lego", "rtv", "agd", "elektronika", "odziez", "obuwie", "buty", "fashion", "moda", "butik", "boutique",
+            "souvenir", "pamiatki", "kiosk", "relay", "inmedio", "kolporter", "tchibo", "rossmann online", "notino.pl",
+            "bonprix", "about you", "vistula", "recman", "lancerto", "top secret", "terranova", "kappahl",
+            "lindex", "uniqlo", "levi", "tommy hilfiger", "calvin klein", "the north face", "columbia", "timberland", "vans",
+            "converse", "new balance", "foot locker", "sizeer", "50 style", "worldbox", "jd sports", "taniaksiazka", "swiat ksiazki",
+            "matras", "bookland", "ksiegarnia"]),
+        ("travel", [
+            "booking.com", "booking", "airbnb", "ryanair", "wizz", "wizzair", "lot.com", "lot", "polskie linie lotnicze", "finnair",
+            "atlantic airways", "airways", "airlines", "airline", "easyjet", "norwegian", "lufthansa", "klm", "air france", "sas",
+            "eurowings", "vueling", "iberia", "aegean", "turkish airlines", "emirates", "qatar", "enter air", "smartwings", "jet2",
+            "hotel", "hotels", "hostel", "apartament", "apartamenty", "apartment", "pensjonat", "noclegi", "nocleg", "trivago", "expedia",
+            "hotels.com", "agoda", "itaka", "rainbow tours", "tui", "wakacje.pl", "coral travel", "grecos", "exim tours", "lotnisko",
+            "airport", "lounge", "esky", "kiwi.com", "fly4free", "rentalcars", "car rental", "hertz", "avis", "europcar",
+            "sixt", "enterprise rent", "wypozyczalnia samochodow", "duty free", "travel", "marriott", "hilton", "radisson", "novotel",
+            "ibis", "accor", "holiday inn", "best western", "mercure", "scandic", "sokos", "premier inn", "motel", "camping", "kemping",
+            "glamping", "agroturystyka", "schronisko", "visit", "turystyczny", "turystyczna", "kurort", "resort", "guest house",
+            "guesthouse", "b&b", "bed and breakfast", "bnb", "ferienwohnung", "albergo", "pension", "flyone", "buzz", "lauda",
+            "pegasus", "wizz air", "aerlingus", "aer lingus", "british airways", "swiss", "austrian", "brussels airlines", "lot polish",
+            "polish airlines"]),
+        ("gifts", [
+            "kwiaciarnia", "kwiaty", "flowers", "poczta kwiatowa", "prezent", "prezenty", "gift", "upominki", "upominek", "florist",
+            "bukiet", "kwiat", "ceramiki", "rekodzielo", "allegro prezent", "karta podarunkowa", "voucher", "bon podarunkowy",
+            "smartbox", "wyjatkowy prezent", "prezentmarzen", "prezent marzen", "flowerbox"]),
+        ("education", [
+            "korepetycje", "szkola jezykowa", "kursy", "udemy", "coursera", "czesne", "uczelnia", "uniwersytet", "politechnika",
+            "szkola", "edukacja", "akademia", "english", "babbel", "empik school", "speakup", "lektor", "studia", "wyklad", "szkolenie",
+            "szkolenia", "konferencja", "webinar", "egzamin", "certyfikat", "ksiazki", "podreczniki", "e-learning", "learning",
+            "masterclass", "skillshare", "codecademy", "pluralsight", "kodilla", "infoshare", "sda", "nauka jazdy", "osk",
+            "prawo jazdy", "biblioteka"]),
+        ("kids", [
+            "przedszkole", "zlobek", "zajecia dodatkowe", "kieszonkowe", "zabawki", "toys", "akademia pilkarska", "pampers", "bobas",
+            "5.10.15", "coccodrillo", "endo", "smyk", "dziecko", "dzieci", "kids", "baby", "niemowle", "wozek", "fotelik", "pieluchy",
+            "mamissima", "tuptusie", "bambino", "plac zabaw", "sala zabaw", "kolonie", "oboz", "polkolonie", "wyprawka", "zuch",
+            "harcerstwo", "rada rodzicow", "komitet rodzicielski", "obiady szkolne", "swietlica", "opiekunka", "niania", "babysitter",
+            "opiekun"]),
+        ("pets", [
+            "weterynar", "weterynaryjn", "przychodnia weterynaryjna", "gabinet weterynaryjny", "zooplus", "maxi zoo", "kakadu", "petsy",
+            "zoologiczny", "fera", "groomer", "psi fryzjer", "karma", "pet", "pets", "dla zwierzat", "zwierzeta", "animal", "vet",
+            "kocia", "psia", "zoo sklep", "krakvet", "telezoo", "apteka weterynaryjna", "psiarnia", "hotel dla psow"]),
+        ("loans", [
+            "splata raty", "rata kredytu", "kredyt hipoteczny", "leasing", "kredyt", "kredytu", "rata", "raty", "splata kredytu",
+            "paypo", "twisto", "place pozniej", "blik place pozniej", "vw bank", "volkswagen bank", "volkswagen financial",
+            "santander consumer", "ca auto bank", "smartney", "provident", "wonga", "vivus", "lendon", "umowa o kredyt",
+            "kredyt na zakup", "cofidis", "alior raty", "mbank raty", "zagiel", "crh zagiel", "mercedes-benz bank", "bmw bank",
+            "toyota bank", "pekao leasing", "pko leasing", "mleasing", "millennium leasing", "ing lease", "santander leasing",
+            "idea getin leasing", "europejski fundusz leasingowy", "efl", "bnp paribas leasing", "pożyczka",
+            "pozyczka", "chwilowka", "net credit", "kredyt gotowkowy", "karta kredytowa rata", "rozlozenie na raty", "spłata",
+            "klarna", "afterpay", "allegro pay", "allegropay", "paypo.pl", "www.paypo.pl"]),
+        ("savings", [
+            "konto oszczednosciowe", "ppk", "obligacje", "obligacje skarbowe", "zakup obligacji", "xtb", "inwestycje", "trading 212",
+            "trading212", "etoro", "bossa", "emakler", "fundusz", "tfi", "ike", "ikze", "binance", "zondacrypto", "bitbay", "kryptowaluty",
+            "crypto", "coinbase", "kraken", "revolut invest", "inpost oszczedzanie", "skarbiec", "investors", "quercus", "goldsaver",
+            "mennica", "zloto", "skarbonka", "cel oszczednosciowy"]),
+        ("insurance", [
+            "pzu", "warta", "ergo hestia", "hestia", "allianz", "generali", "axa", "axa-assistance", "uniqa", "link4", "aviva",
+            "compensa", "interrisk", "wiener", "nationale-nederlanden", "moje.nn", "nn zycie", "proama", "trasti", "balcia",
+            "ubezpieczenie", "ubezpieczenia", "ubezpieczen", "polisa", "tueuropa", "tu europa", "signal iduna", "saltus", "benefia",
+            "mtu", "you can drive", "ubezpieczyciel", "insurance", "assistance", "colonnade", "euroins", "wefox", "rankomat", "mubi",
+            "ubezpieczenie oc", "ubezpieczenie ac", "ubezpieczenie turystyczne"]),
+        ("fees", [
+            "odsetki debetowe", "podatek od odsetek", "prowizja", "oplata mies", "opl. mies", "oplata miesieczna", "oplata za prowadzenie",
+            "oplata za karte", "oplata za kartę", "oplata za przelew", "oplata za wyplate", "oplata", "urzad skarbowy",
+            "przelew do urzedu skarbowego", "podatek", "pit", "mandat", "kara umowna", "notariusz", "kancelaria", "e-sad", "sad rejonowy",
+            "oplata skarbowa", "zus", "ifirma", "infakt", "fakturownia", "wfirma", "ksiegowa", "biuro rachunkowe", "odsetki karne",
+            "monit", "windykacja", "komornik", "oplata administracyjna", "fee", "service fee", "commission", "bank fee",
+            "przewalutowanie", "currency conversion", "oplata za sms", "oplata za konto", "urzad", "gov.pl", "epuap", "paszport",
+            "dowod osobisty", "oplata za wydanie"]),
+        ("gambling", [
+            "sts", "sts.pl", "fortuna", "efortuna", "betclic", "superbet", "totolotek", "lotto", "lotto.pl", "etoto", "betfan", "forbet",
+            "lvbet", "lv bet", "betters", "fuksiarz", "noblebet", "totalizator", "gambling", "hazard", "kasyno", "casino", "pokerstars",
+            "bet365", "unibet", "bwin", "betway", "zaklady bukmacherskie", "bukmacher", "zdrapka", "gambling fee", "blik transakcja hazard"]),
+        (Categories.Cash, [
+            "wyplata z bankomatu", "wyplata blik z bankomatu", "wyplata gotowki", "bankomat", "atm", "planet cash", "euronet",
+            "cash withdrawal", "withdrawal", "geldautomat", "cajero", "wyplata w bankomacie", "cashpoint", "bankomat euronet"]),
+        (Categories.Income, [
+            "wynagrodzenie", "pensja", "premia", "zwrot podatku", "wyplata wynagrodzenia", "cashback", "odsetki premiowe",
+            "kapitalizacja ods", "ods. z lok", "odsetki od", "zwrot", "wyplata zwrotow", "refund", "salary", "dywidenda",
+            "swiadczenie", "800 plus", "500 plus", "800+", "zasilek", "zus swiadczenie", "emerytura", "renta", "stypendium",
+            "honorarium", "zwrot kosztow", "delegacja"]),
+    ];
+}

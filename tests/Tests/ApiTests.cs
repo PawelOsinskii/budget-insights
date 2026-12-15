@@ -234,7 +234,7 @@ public class ApiTests : IDisposable
         var cash = Assert.Single(qs, q => q.Kind == "recurring" && q.Phrase == "bankomat pko");
         Assert.Equal((200m, "co tydzień"), (cash.Amount, cash.Cadence));
         var blik = Assert.Single(qs, q => q.Kind == "recurring" && q.Phrase == "anna nowak");
-        Assert.Equal("Co tydzień 150,00 zł dla: Anna Nowak", blik.Title);
+        Assert.Equal("Co tydzień przelew 150,00 zł do: Anna Nowak", blik.Title);
         Assert.True(qs.SequenceEqual(qs.OrderByDescending(q => q.Total)));
     }
 
@@ -335,7 +335,7 @@ public class ApiTests : IDisposable
     {
         await ImportFamily();
         var unknown = (await http.GetFromJsonAsync<List<MerchantInfo>>("/api/claude/merchants"))!;
-        Assert.Equal(["kwiaciarnia roza", "piekarnia jozefa", "pracownia ceramiki"], unknown.Select(m => m.Phrase).Order());
+        Assert.Equal(["pracownia glinka", "rozany zakatek", "smaki jozefa"], unknown.Select(m => m.Phrase).Order());
         Assert.DoesNotContain(unknown, m => m.Phrase == "anna nowak");   // przelewy do osoby – w „Do wyjaśnienia”, nie do Claude
 
         var phrases = unknown.Select(m => m.Phrase).ToList();
@@ -347,9 +347,9 @@ public class ApiTests : IDisposable
         var n = unknown.Select((m, i) => (m.Phrase, Id: i + 1)).ToDictionary(x => x.Phrase, x => x.Id);
         var answer = $$"""
             ```json
-            [{"id": {{n["piekarnia jozefa"]}}, "category": "groceries", "name": "Piekarnia", "confidence": "high"},
-             {"id": {{n["pracownia ceramiki"]}}, "category": "kids", "name": "Zajęcia ceramiki", "confidence": "medium"},
-             {"id": {{n["kwiaciarnia roza"]}}, "category": "kwiaty"}]
+            [{"id": {{n["smaki jozefa"]}}, "category": "groceries", "name": "Lokalna piekarnia", "confidence": "high"},
+             {"id": {{n["pracownia glinka"]}}, "category": "kids", "name": "Zajęcia z gliny", "confidence": "medium"},
+             {"id": {{n["rozany zakatek"]}}, "category": "kwiaty"}]
             ```
             """;
         var parsed = (await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(phrases, answer))).Content.ReadFromJsonAsync<ParseResponse>())!;
@@ -359,10 +359,10 @@ public class ApiTests : IDisposable
 
         var apply = await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput(parsed.Suggestions.Select(x => new ApplyItem(x.Phrase, x.CategoryId)).ToList()));
         apply.EnsureSuccessStatusCode();
-        var bakery = (await http.GetFromJsonAsync<List<TxDto>>("/api/transactions?q=piekarnia"))!;
+        var bakery = (await http.GetFromJsonAsync<List<TxDto>>("/api/transactions?q=smaki"))!;
         Assert.NotEmpty(bakery);
         Assert.All(bakery, t => Assert.Equal("groceries", t.CategoryId));
-        Assert.Equal(["kwiaciarnia roza"], (await http.GetFromJsonAsync<List<MerchantInfo>>("/api/claude/merchants"))!.Select(m => m.Phrase));
+        Assert.Equal(["rozany zakatek"], (await http.GetFromJsonAsync<List<MerchantInfo>>("/api/claude/merchants"))!.Select(m => m.Phrase));
     }
 
     [Fact]
@@ -370,8 +370,8 @@ public class ApiTests : IDisposable
     {
         await ImportFamily();
         Assert.Contains("Zaznacz co najmniej jedną", await (await http.PostAsJsonAsync("/api/claude/prompt", new PhrasesInput(["nie ma takiej"], null))).Content.ReadAsStringAsync());
-        Assert.Contains("Wklej odpowiedź", await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(["piekarnia jozefa"], " "))).Content.ReadAsStringAsync());
-        Assert.Contains("Nieznana kategoria", await (await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput([new("piekarnia jozefa", "income")]))).Content.ReadAsStringAsync());
+        Assert.Contains("Wklej odpowiedź", await (await http.PostAsJsonAsync("/api/claude/parse", new PhrasesInput(["smaki jozefa"], " "))).Content.ReadAsStringAsync());
+        Assert.Contains("Nieznana kategoria", await (await http.PostAsJsonAsync("/api/claude/apply", new ApplyInput([new("smaki jozefa", "income")]))).Content.ReadAsStringAsync());
     }
 
     [Fact]

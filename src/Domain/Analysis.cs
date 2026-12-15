@@ -51,7 +51,7 @@ public static class Budget
     }
 }
 
-/// <summary>Przelewy między własnymi kontami: ta sama kwota z przeciwnym znakiem na innym koncie w ciągu 3 dni.</summary>
+/// <summary>Przelewy między własnymi kontami: ta sama kwota z przeciwnym znakiem na innym koncie (albo rachunku w tym samym wyciągu) w ciągu 3 dni.</summary>
 public static class Transfers
 {
     /// <summary>
@@ -66,7 +66,7 @@ public static class Transfers
         foreach (var o in outgoing)
         {
             if (!incoming.TryGetValue(-o.Amount, out var candidates)) continue;
-            var pair = candidates.FirstOrDefault(i => !i.IsTransfer && i.Account != o.Account && Math.Abs(i.Date.DayNumber - o.Date.DayNumber) <= 3);
+            var pair = candidates.FirstOrDefault(i => !i.IsTransfer && (i.Account != o.Account || i.SubAccount != o.SubAccount) && Math.Abs(i.Date.DayNumber - o.Date.DayNumber) <= 3);
             if (pair is null) continue;
             o.IsTransfer = pair.IsTransfer = true;
             o.CategoryId = pair.CategoryId = Categories.Transfer;

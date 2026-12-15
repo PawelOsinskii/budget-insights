@@ -93,9 +93,9 @@ public class SampleFamily(DateOnly lastMonth, int months)
             if (july) Add(Pko, Day(5), -3200.00m, "BOOKING.COM HOTEL", "REZERWACJA URLOP");
 
             // Nieznane firmy (do „Do wyjaśnienia” i rozpoznania z Claude)
-            for (var i = 0; i < 3; i++) Add(MBank, AnyExtra(), -MoneyExtra(8, 30), "PIEKARNIA U JOZEFA", "PLATNOSC KARTA");
-            if (index % 2 == 0) Add(Revolut, AnyExtra(), -MoneyExtra(60, 150), "Kwiaciarnia Roza", "Card payment");
-            if (index % 3 == 0) Add(Millennium, AnyExtra(), -MoneyExtra(120, 250), "PRACOWNIA CERAMIKI GLINKA", "ZAJECIA");
+            for (var i = 0; i < 3; i++) Add(MBank, AnyExtra(), -MoneyExtra(8, 30), "SMAKI U JOZEFA", "PLATNOSC KARTA");
+            if (index % 2 == 0) Add(Revolut, AnyExtra(), -MoneyExtra(60, 150), "Rozany Zakatek", "Card payment");
+            if (index % 3 == 0) Add(Millennium, AnyExtra(), -MoneyExtra(120, 250), "PRACOWNIA GLINKA", "ZAJECIA");
 
             // Maria – Millennium (CSV obciążenia / uznania)
             for (var i = 0; i < 4; i++) Add(Millennium, Any(), -Money(90, 320), "AUCHAN POLSKA", "ZAKUPY");
