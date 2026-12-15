@@ -2,7 +2,7 @@ namespace Domain;
 
 /// <summary>
 /// Pytanie z kolejki „Do wyjaśnienia”: aplikacja nie wie, na co poszły pieniądze.
-/// Kind: recurring (powtarzalna płatność / wypłata), cash (pojedyncza wypłata gotówki), unknown (nieznany kontrahent).
+/// Kind: recurring (powtarzalna płatność / wypłata, także gotówki), unknown (nieznany kontrahent).
 /// </summary>
 public record Question(
     string Key, string Kind, string Title, string Detail, string Phrase, decimal? Amount,
@@ -41,13 +41,9 @@ public static class Questions
             used.UnionWith(items.Select(t => t.Id));
         }
 
-        // 2. Pojedyncze wypłaty gotówki – na co poszły (można podzielić na kategorie)
-        foreach (var t in open.Where(t => t.CategoryId == Categories.Cash && !used.Contains(t.Id) && -t.Amount >= MinCash))
-            list.Add(new($"cash:{t.Id}", "cash", $"Wypłata gotówki {Insights.Money(-t.Amount)} ({t.Date:dd.MM.yyyy})",
-                "Na co poszła ta gotówka? Możesz ją podzielić na kilka kategorii.", Insights.Merchant(t), null,
-                1, -t.Amount, t.Date, t.Date, t.CategoryId, null, [t.Id]));
+        // Pojedyncze wypłaty gotówki zostają w kategorii „Wypłaty gotówki” – pytamy tylko o powtarzające się (wyżej).
 
-        // 3. Nieznani kontrahenci (kategoria „Inne”)
+        // 2. Nieznani kontrahenci (kategoria „Inne”)
         foreach (var g in open.Where(t => t.CategoryId == Categories.Other && !used.Contains(t.Id)).GroupBy(Insights.Merchant).Where(g => g.Key.Length > 0))
         {
             var items = g.OrderBy(t => t.Date).ToList();

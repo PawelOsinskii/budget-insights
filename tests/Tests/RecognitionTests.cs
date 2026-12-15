@@ -14,8 +14,8 @@ public class RecognitionTests
     }
 
     [Theory]
-    [InlineData("MOBILE-TRAFFIC-DATA SP. Z O.O. UL DRUŻBICKIEGO 11 POZNAŃ", "transport")]   // nie „obi” (dom)
-    [InlineData("Bankomat Euronet UL KINOWA 19 WARSZAWA", "cash")]                           // nie „kino”
+    [InlineData("MOBILE SERVICE SP. Z O.O. POZNAŃ", "other")]   // nie „obi” (dom)
+    [InlineData("BANKOMAT UL. KINOMANÓW 5 KRAKÓW", "cash")]                           // nie „kino”
     [InlineData("TOTALIZATOR SPORTOWY", "gambling")]                                          // nie „total” (paliwo)
     [InlineData("DISPLAY SERVICE", "other")]                                                  // nie „play”
     [InlineData("PLUSK BASENY", "sport")]                                                     // nie „plus”
@@ -57,6 +57,8 @@ public class RecognitionTests
     [InlineData("PRZELEW DO INNEGO BANKU", "Rozliczenie", "Grzegorz Przykładowy", -300, "people")]
     [InlineData("PRZELEW PRZYCHODZĄCY", "Wynagrodzenie 05/2026", "FIRMA PRZYKŁAD SP. Z O.O.", 6000, "income")]
     [InlineData("PRZELEW PRZYCHODZĄCY", "Za kolację", "Ola", 80, "people_in")]
+    [InlineData("PRZELEW ZEWNĘTRZNY PRZYCHODZĄCY", "Zapłata FA 9/2026", "TICKETING SERVICE SP. Z O.O.", 5000, "income")]   // wpływ, nie zakup biletów
+    [InlineData("BLIK P2P-WYCHODZĄCY", "PRZELEW ŚRODKÓW", "", -100, "people")]
     [InlineData("PRZELEW DO INNEGO BANKU", "Faktura 12", "USŁUGI REMONTOWE SP. Z O.O.", -900, "other")]
     public void Transfers_between_private_people_get_their_own_categories(string kind, string desc, string party, int amount, string expected) =>
         Assert.Equal(expected, Cat(T(kind, desc, party, amount)));
@@ -69,13 +71,13 @@ public class RecognitionTests
     [InlineData("", "PODATEK OD ODSETEK", "", "fees")]
     [InlineData("BLIK TRANSAKCJA HAZARD", "", "Zakłady", "gambling")]
     [InlineData("SPŁATA BLIK PŁACĘ PÓŹNIEJ", "", "", "loans")]
-    [InlineData("", "FINNAIR 1234567, VANTAA , 246", "", "travel")]
-    [InlineData("", "LOT Warsaw POL 2026-05-01", "", "travel")]
-    [InlineData("", "LEROY-MERLIN JABLONNA", "", "home")]
-    [InlineData("", "TK MAXX , WARSZAWA", "", "shopping")]
-    [InlineData("", "petsy.pl Jasionka", "", "pets")]
-    [InlineData("", "moje.nn.pl Autopay", "", "insurance")]
-    [InlineData("", "UEFA WOMEN'S EURO", "", "fun")]
+    [InlineData("", "LUFTHANSA 1234567, FRANKFURT , 276", "", "travel")]
+    [InlineData("", "LOT 0123456 WAW", "", "travel")]
+    [InlineData("", "CASTORAMA KRAKOW", "", "home")]
+    [InlineData("", "ZARA , KRAKOW", "", "shopping")]
+    [InlineData("", "zooplus.pl", "", "pets")]
+    [InlineData("", "PZU SA RONDO 1", "", "insurance")]
+    [InlineData("", "EVENTIM KONCERT", "", "fun")]
     public void Bank_operation_kinds_and_popular_merchants_are_recognized(string kind, string desc, string party, string expected) =>
         Assert.Equal(expected, Cat(T(kind, desc, party, -50m)));
 

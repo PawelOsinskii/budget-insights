@@ -50,12 +50,8 @@ public class QuestionsTests
     }
 
     [Fact]
-    public void Other_cash_withdrawals_are_single_questions_small_ones_skipped()
-    {
-        var list = Questions.For([T(Start, -400, "BANKOMAT"), T(Start.AddDays(9), -20, "BANKOMAT"), T(Start.AddDays(40), -300, "BANKOMAT")]);
-        Assert.Equal([400m, 300m], list.Select(q => q.Total));
-        Assert.All(list, q => Assert.Equal("cash", q.Kind));
-    }
+    public void One_off_cash_withdrawals_stay_in_cash_without_questions() =>
+        Assert.Empty(Questions.For([T(Start, -400, "BANKOMAT"), T(Start.AddDays(9), -20, "BANKOMAT"), T(Start.AddDays(40), -300, "BANKOMAT")]));
 
     [Fact]
     public void Unknown_merchants_are_grouped_and_sorted_by_total()

@@ -21,8 +21,9 @@ public static partial class CsvImport
     static readonly string[] DebitNames = ["obciazenia", "wydatki", "debit", "wyplaty"];
     static readonly string[] CreditNames = ["uznania", "wplywy", "credit", "wplaty"];
     static readonly string[] CurrencyNames = ["waluta", "currency"];
-    static readonly string[] KindNames = ["rodzaj transakcji", "typ transakcji", "rodzaj operacji", "typ operacji", "type"];
-    static readonly string[] SubAccountNames = ["numer rachunku/karty", "numer rachunku", "nr rachunku", "numer konta", "rachunek/karta"];
+    static readonly string[] KindNames = ["rodzaj transakcji", "typ transakcji", "rodzaj operacji", "typ operacji", "type", "opis operacji"];
+    /// <summary>Nasz rachunek (nie kontrahenta – „#Numer konta” w mBanku i „Na konto/Z konta” w Millennium to konto drugiej strony).</summary>
+    static readonly string[] SubAccountNames = ["numer rachunku/karty", "numer rachunku", "nr rachunku", "rachunek/karta"];
 
     public static string Decode(byte[] bytes)
     {
@@ -68,7 +69,7 @@ public static partial class CsvImport
 
     public static char DetectDelimiter(string text)
     {
-        var lines = text.Split('\n').Take(30).ToList();
+        var lines = text.Split('\n').Take(200).ToList();   // mBank ma przed tabelą ok. 40 linii wstępu (także z tabulatorami)
         return new[] { ';', ',', '\t', '|' }.OrderByDescending(d => lines.Count(l => l.Count(c => c == d) >= 2) * 1000 + lines.Sum(l => l.Count(c => c == d))).First();
     }
 
@@ -82,10 +83,10 @@ public static partial class CsvImport
         return new CsvPreview(d, header, rows.Skip(headerIndex + 1).Take(10).ToList(), guess);
     }
 
-    /// <summary>Szuka wiersza nagłówka (wśród pierwszych 30) i kolumn po nazwach.</summary>
+    /// <summary>Szuka wiersza nagłówka (wśród pierwszych 80 – mBank ma długi wstęp) i kolumn po nazwach.</summary>
     public static CsvMapping? Guess(IReadOnlyList<IReadOnlyList<string>> rows)
     {
-        for (var r = 0; r < Math.Min(rows.Count, 30); r++)
+        for (var r = 0; r < Math.Min(rows.Count, 80); r++)
         {
             var h = rows[r].Select(x => Categories.Normalize(x).Trim().Trim('#', ':').Trim()).ToList();
             int? Find(string[] names) { foreach (var n in names) { var i = h.FindIndex(x => x == n); if (i >= 0) return i; } foreach (var n in names) { var i = h.FindIndex(x => x.StartsWith(n)); if (i >= 0) return i; } return null; }
@@ -97,7 +98,8 @@ public static partial class CsvImport
             var party = Find(PartyNames);
             if (date is null || (amount is null && (debit is null || credit is null)) || (desc is null && party is null)) continue;
             return new CsvMapping(date.Value, desc ?? party!.Value, amount, desc is null ? null : party, amount is null ? debit : null,
-                amount is null ? credit : null, Find(CurrencyNames), r, Find(KindNames), FindExact(h, SubAccountNames));
+                amount is null ? credit : null, Find(CurrencyNames), r, Find(KindNames) is { } k && k != (desc ?? party) ? k : null,
+                FindExact(h, SubAccountNames));
         }
         return null;
     }
@@ -105,6 +107,7 @@ public static partial class CsvImport
     public static ImportResult Read(string text, CsvMapping m, string account)
     {
         var rows = Parse(text, DetectDelimiter(text));
+        var fileAccount = FileAccountId(string.Join("\n", rows.Take(m.HeaderRow).Select(r => string.Join(" ", r))));
         var list = new List<Transaction>();
         var errors = new List<string>();
         for (var r = m.HeaderRow + 1; r < rows.Count; r++)
@@ -127,7 +130,7 @@ public static partial class CsvImport
                 Description = Clean(Cell(m.Description)),
                 Counterparty = Clean(Cell(m.Counterparty)),
                 Kind = Clean(Cell(m.Kind)),
-                SubAccount = SubAccountId(Cell(m.SubAccount)),
+                SubAccount = m.SubAccount is null ? fileAccount : SubAccountId(Cell(m.SubAccount)),
                 Account = account,
             });
         }
@@ -147,6 +150,18 @@ public static partial class CsvImport
         var digits = new string(s.Where(char.IsDigit).ToArray());
         return digits.Length >= 4 ? digits[^4..] : Clean(s);
     }
+
+    /// <summary>
+    /// Rachunek, którego dotyczy cały plik – z nagłówka („#Numer rachunku”, „Nr rachunku/karty: 25 1020 …”): ostatnie 4 cyfry.
+    /// Dzięki temu pliki z różnych banków wgrane pod jedną nazwą konta nadal są różnymi rachunkami (przelewy własne między nimi).
+    /// </summary>
+    public static string FileAccountId(string header)
+    {
+        var m = FileAccountRegex().Match(header);
+        return m.Success ? SubAccountId(m.Value) : "";
+    }
+
+    [GeneratedRegex(@"(?:PL\s?)?\b\d{2}(?:\s?\d{4}){6}\b")] private static partial Regex FileAccountRegex();
 
     static string Clean(string s) => SpacesRegex().Replace(s, " ").Trim();
 

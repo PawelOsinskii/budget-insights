@@ -58,7 +58,9 @@ public static class Insights
 
     /// <summary>Słowa opisujące rodzaj operacji, nie kontrahenta („PRZELEW NA TELEFON BLIK ANNA NOWAK” → „Anna Nowak”).</summary>
     static readonly HashSet<string> Noise = ["platnosc", "płatność", "karta", "karty", "kartą", "przelew", "zakup", "transakcja", "blik", "card", "payment",
-        "sp", "z", "o", "o.o.", "sa", "s.a.", "na", "do", "w", "telefon", "wyplata", "wypłata", "bankomatu", "uznanie", "obciazenie", "obciążenie", "internecie"];
+        "sp", "sp.", "z", "o", "o.o.", "o.o", "sa", "s.a.", "s.a", "spolka", "spółka", "ograniczona", "ograniczoną", "na", "do", "w", "telefon", "wyplata", "wypłata", "bankomatu", "uznanie", "obciazenie", "obciążenie", "internecie",
+        // pośrednicy płatności – prawdziwy sprzedawca jest obok („www.sklep.pl PayU S.A.” → „www.sklep.pl”)
+        "payu", "paypro", "autopay", "przelewy24", "p24", "cashbill", "tpay", "dotpay", "sumup", "sumup*", "paypal", "paypal*", "aion*", "ul", "ul.", "none", "eur", "gbp", "usd", "pln", "czk", "data", "transakcji", "lokalizacja:", "adres:"];
 
     /// <summary>Czytelna nazwa: słowa bez cyfr i bez szumu („ZABKA Z8237 WARSZAWA PLATNOSC KARTA” → „Zabka Warszawa”).</summary>
     public static string Display(Transaction t)

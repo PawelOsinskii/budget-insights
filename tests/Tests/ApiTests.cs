@@ -266,9 +266,8 @@ public class ApiTests : IDisposable
         await Family();
         var h = (await http.GetFromJsonAsync<HouseholdDto>("/api/household"))!;
         await Upload(Utf8("Data;Opis;Kwota\n03.11.2026;BANKOMAT EURONET;-400,00\n"), "x.csv", "Konto", h.People[0].Id);
-        var q = Assert.Single((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!);
-        Assert.Equal("cash", q.Kind);
-        var id = q.TransactionIds[0];
+        Assert.Empty((await http.GetFromJsonAsync<List<Question>>("/api/questions"))!);   // jednorazowa gotówka – bez pytania
+        var id = Assert.Single((await http.GetFromJsonAsync<List<TxDto>>("/api/transactions"))!).Id;
 
         var bad = await http.PutAsJsonAsync($"/api/transactions/{id}/split", new SplitInput([new("groceries", 300), new("education", 50)]));
         Assert.Contains("razem dać 400,00 zł", await bad.Content.ReadAsStringAsync());

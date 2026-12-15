@@ -42,7 +42,7 @@ public class OwnNames
 /// <summary>Przelewy między osobami prywatnymi (BLIK na telefon, przelew do znajomego) – osobna kategoria, bez wysyłania nazwisk do Claude.</summary>
 public static class People
 {
-    static readonly string[] PhoneTransfer = ["na telefon", "blik na telefon", "przelew na telefon", "transfer to", "transfer from", "payment from", "sent to", "received from"];
+    static readonly string[] PhoneTransfer = ["na telefon", "blik na telefon", "przelew na telefon", "blik p2p", "p2p", "transfer to", "transfer from", "payment from", "sent to", "received from"];
     static readonly string[] TransferWords = ["przelew", "transfer", "przekaz"];
 
     /// <summary>Oznaki firmy lub instytucji w nazwie kontrahenta.</summary>
@@ -51,6 +51,13 @@ public static class People
         "klub", "parafia", "wspolnota", "spoldzielnia", "osrodek", "centrum", "firma", "uslugi", "zaklad", "przedsiebiorstwo", "pphu", "phu",
         "fhu", "ppuh", "biuro", "kancelaria", "gabinet", "studio", "agencja", "instytut", "towarzystwo", "zwiazek", "skarb panstwa", "gmina",
         "miasto", "powiat", "prezydent", "starostwo", "s.r.o", "oy", "ab", "as", "bv", "srl", "spa", "sarl", "llc", "limited", "corporation"];
+
+    /// <summary>Operacja to przelew (nie płatność kartą): „przelew”, „transfer”, „przekaz” w opisie lub rodzaju operacji.</summary>
+    public static bool IsTransferText(Transaction t)
+    {
+        var text = Categories.Normalize($"{t.Description} {t.Kind}");
+        return TransferWords.Any(p => Categorizer.Matches(text, p)) || PhoneTransfer.Any(p => Categorizer.Matches(text, p));
+    }
 
     public static bool IsPersonTransfer(Transaction t)
     {

@@ -79,7 +79,9 @@ public static class Categorizer
     {
         if (t.IsTransfer) return Categories.Transfer;
         var text = Categories.Normalize(t.Text);
-        var match = Best(text, t.Amount, userRules) ?? Best(text, t.Amount, Categories.DefaultRules);
+        // Wpływ przelewem (np. „TICKETING SERVICE – zapłata FA 9/2024”) to nie zakup – ze słownika tylko kategorie wpływów
+        var incomingTransfer = t.Amount > 0 && People.IsTransferText(t);
+        var match = Best(text, t.Amount, userRules) ?? Best(text, t.Amount, Categories.DefaultRules, incomingTransfer);
         if (match is not null) return match.CategoryId;
         if (own is not null && own.Matches(t)) return Categories.Transfer;
         if (People.IsPersonTransfer(t)) return t.Amount > 0 ? Categories.PeopleIn : Categories.People;
@@ -87,13 +89,14 @@ public static class Categorizer
     }
 
     /// <summary>Reguły z kwotą (dokładniejsze) przed regułami bez kwoty, potem najdłuższa fraza.</summary>
-    static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules)
+    static CategoryRule? Best(string text, decimal amount, IReadOnlyList<CategoryRule> rules, bool incomeOnly = false)
     {
         CategoryRule? best = null;
         foreach (var r in Candidates(text, rules))
         {
             if (r.Amount is not null && r.Amount != Math.Abs(amount)) continue;
             if (amount < 0 && Categories.Get(r.CategoryId).Income) continue;
+            if (incomeOnly && !Categories.Get(r.CategoryId).Income && r.CategoryId != Categories.Transfer) continue;
             if (best is not null && !Better(r, best)) continue;
             if (!Matches(text, r.Phrase)) continue;
             best = r;

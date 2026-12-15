@@ -67,4 +67,19 @@ public class CsvImportTests
         var b = new Transaction { Account = "m", Date = new(2026, 11, 1), Amount = -5, Description = "kawa" };
         Assert.Equal(CsvImport.Key(a), CsvImport.Key(b));
     }
+
+    [Fact]
+    public void Mbank_like_export_reads_operation_kind_title_and_own_account_from_the_header()
+    {
+        var preamble = string.Concat(Enumerable.Range(1, 30).Select(i => $"Linia wstępu {i};\n")) + "\t\tSkrytka;\n";   // długi wstęp jak w mBanku
+        var text = preamble + "#Klient;\nJAN PRZYKLADOWY;\n#Numer rachunku;\n11 2222 3333 4444 5555 6666 8888;\n\n" +
+            "#Data księgowania;#Data operacji;#Opis operacji;#Tytuł;#Nadawca/Odbiorca;#Numer konta;#Kwota;#Saldo po operacji;\n" +
+            "2026-03-02;2026-03-02;PRZELEW ZEWNĘTRZNY WYCHODZĄCY;\"Czynsz marzec\";\"WSPOLNOTA MIESZKANIOWA DLUGA 1\";'99000000000000000000000000';-800,00;1 200,00;\n";
+        var m = CsvImport.Preview(text).Guess!;
+        var t = Assert.Single(CsvImport.Read(text, m, "mBank").Transactions);
+        Assert.Equal("PRZELEW ZEWNĘTRZNY WYCHODZĄCY", t.Kind);
+        Assert.Equal("Czynsz marzec", t.Description);
+        Assert.Equal("WSPOLNOTA MIESZKANIOWA DLUGA 1", t.Counterparty);
+        Assert.Equal("8888", t.SubAccount);   // nasz rachunek z nagłówka, nie „#Numer konta” kontrahenta
+    }
 }

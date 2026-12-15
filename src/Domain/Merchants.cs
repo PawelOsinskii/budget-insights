@@ -16,6 +16,7 @@ public static class Merchants
             "wymiana waluty", "kantor", "revolut**", "doladowanie revolut", "top-up", "topup", "zasilenie konta oszczednosciowego",
             "przelew na konto oszczednosciowe", "przelew z konta oszczednosciowego"]),
         ("groceries", [
+            "supermarket", "minimarket", "mini market", "supermercado", "supermercato", "potraviny", "jumbo", "albert heijn", "sainsbury", "sainsburys", "co-op", "spar express", "sklep spoz", "piekarnicz", "wedel", "e.wedel", "carrefour market", "intermarket", "lidl.pl",
             "biedronka", "jmp s.a", "lidl", "zabka", "auchan", "carrefour", "kaufland", "dino", "netto", "lewiatan", "stokrotka", "frisco",
             "aldi", "polomarket", "intermarche", "spolem", "delikatesy", "mini europa", "topaz", "chata polska", "eurospar", "spar", "groszek",
             "leclerc", "makro cash", "makro", "selgros", "piekarnia", "putka", "lubaszka", "warzywniak", "miesny", "wedliny",
@@ -24,6 +25,7 @@ public static class Merchants
             "piotr i pawel delikatesy", "polo market", "dino polska", "prim market", "e.leclerc", "mercadona", "rewe",
             "edeka", "billa", "tesco", "k-market", "k-supermarket", "s-market", "prisma", "alepa", "coop", "kiwi minipris"]),
         ("restaurants", [
+            "hesburger", "five guys", "montaditos", "chicken", "cafeteria", "kavarna", "rifugio", "motorest", "bierhalle", "selecta", "vending", "kfc", "max burgers", "taco", "noodle", "gyros", "doner", "kebab king", "mcdonalds",
             "restauracja", "restaurant", "restaurace", "ristorante", "ravintola", "trattoria", "osteria", "pizzeria", "pizza", "pierogarnia",
             "kebab", "kebap", "sushi", "ramen", "bistro", "kawiarnia", "cafe", "caffe", "coffee", "kawa", "mcdonald", "kfc", "burger king",
             "burger", "starbucks", "costa coffee", "pyszne.pl", "glovo", "wolt", "uber eats", "bolt food", "north fish", "sphinx", "pizza hut",
@@ -35,6 +37,7 @@ public static class Merchants
             "wawel cafe", "blikle", "etno cafe", "cafe nero", "so coffee", "bistro", "kanapki", "catering",
             "foodtruck", "food truck", "jedzenie", "obiad", "lunch", "kuchnia polska", "pierogi", "zapiekanki", "mcd", "pizzahut"]),
         ("bars", [
+            "brewery", "tabaccheria", "trafika", "tabak", "estanco", "vape", "e-papierosy", "nicoteens",
             "pub", "bar", "browar", "piwiarnia", "alkohole", "alkohol", "wine", "winiarnia", "wino", "cocktail", "drink", "beer", "piwo",
             "duzy ben", "monopolowy", "pijalnia", "piviarnia", "pivnice", "irish pub", "craft beer", "wodka", "whisky", "nightclub", "dyskoteka", "klub muzyczny",
             "pub & restaurant", "beer house", "alkohole swiata", "carrefour wina"]),
@@ -46,6 +49,7 @@ public static class Merchants
             "fitprofit", "ok system", "klub sportowy", "akademia sportu", "sport", "sportowy", "trampoliny", "basenowy", "wodny park",
             "kregielnia sportowa", "pilates", "taniec", "szkola tanca", "golf", "fight club", "jezdziectwo", "stadnina"]),
         ("fun", [
+            "football", "stadium", "arena", "concert", "ziggo dome", "karnety", "membership", "publio", "zrzutka",
             "kino", "cinema city", "multikino", "helios", "cinema", "teatr", "ebilet", "eventim", "bilety", "kupbilet", "bowling", "escape",
             "muzeum", "museum", "museo", "musee", "ogrod zoologiczny", "park rozrywki", "energylandia", "legoland", "koncert", "festiwal",
             "opera", "filharmonia", "stadion", "uefa", "fifa", "roboticket", "enigoo", "goout", "biletyna", "going.", "ticketmaster",
@@ -57,6 +61,7 @@ public static class Merchants
             "zoo", "oceanarium", "akwarium", "escape room", "quiz", "karaoke", "gry", "game", "games", "nintendo", "epic games",
             "riot", "blizzard", "ea.com", "gog.com"]),
         ("transport", [
+            "flix", "ovpay", "national express", "arriva", "transdev", "first bus", "megabus", "stagecoach", "rail", "railway", "railways", "trainline", "bahn", "biletomat", "bilet id", "validator", "renfe", "tmb", "ratp", "gvb", "dsw21", "foli", "nysse", "flibco",
             "uber", "bolt", "free now", "freenow", "jakdojade", "ztm", "pkp", "intercity", "koleje mazowieckie", "koleje", "skm", "wkd",
             "mpk", "flixbus", "polregio", "leo express", "regiojet", "mobilet", "mobile-traffic-data", "skycash", "biletu miejskiego",
             "bilet miejski", "metro", "taxi", "taksowka", "itaxi", "vr-yhtyma", "hsl", "renfe", "trenitalia", "deutsche bahn", "db bahn",
@@ -65,6 +70,7 @@ public static class Merchants
             "koleo", "e-podroznik", "polski bus", "autobus", "pks", "bus", "przewoz osob", "tramwaj", "cabify", "lyft", "blablacar",
             "gtv bus", "lux express", "sindbad", "ecolines", "rejs", "prom", "stena line", "polferries", "unity line", "tallink", "viking line"]),
         ("fuel", [
+            "autostrade", "asfinag", "autopista", "peage", "maut", "myjnie", "perfectwash", "green way", "toll",
             "orlen", "bp", "shell", "circle k", "moya", "amic", "lotos", "mol", "totalenergies", "total energies", "avia", "huzar", "stacja paliw",
             "paliwo", "paliwa", "autostrada", "autostrady", "e-toll", "etoll", "viatoll", "parking", "parkomat", "strefa platnego parkowania",
             "oplata za parking", "zdm.waw.pl", "parklot", "myjnia", "car wash", "carwash", "detailing", "wulkanizacja", "opony", "warsztat",
@@ -73,6 +79,7 @@ public static class Merchants
             "skycash parking", "mpay", "oplata drogowa", "vinieta", "viniety", "winieta", "dalnice",
             "autoservis", "serwis samochodowy", "norauto", "feu vert", "oponeo", "carglass", "autolaweta", "holowanie"]),
         ("home", [
+            "dry cleaning", "pralnia chemiczna", "lavanderia",
             "czynsz", "wspolnota mieszkaniowa", "wspolnota", "spoldzielnia", "pge", "tauron", "enea", "energa", "innogy", "e.on", "eon",
             "eonp", "veolia", "pgnig", "polskie gornictwo", "wodociagi", "mpwik", "fortum", "orange", "play", "plus", "polkomtel", "p4 sp", "t-mobile",
             "upc", "vectra", "netia", "inea", "multimedia polska", "toya", "polsat box", "cyfrowy polsat", "nju", "heyah", "virgin mobile",
@@ -93,6 +100,7 @@ public static class Merchants
             "apple music", "app store", "itunes", "subskrypcja", "subscription", "abonament", "tinder", "badoo",
             "medium.com", "substack", "onet premium", "wyborcza", "rzeczpospolita", "gazeta", "newsweek", "kindle"]),
         ("health", [
+            "nozyczki", "hair", "salon fryzjerski",
             "apteka", "pharmacy", "rossmann", "hebe", "super-pharm", "superpharm", "doz", "gemini", "dr.max", "dr max", "ziko", "cefarm",
             "lux med", "luxmed", "medicover", "enel-med", "enelmed", "dentyst", "stomatolog", "dental", "przychodnia", "szpital", "klinika",
             "lekarz", "gabinet", "fizjoterapia", "fizjoterapeuta", "rehabilitacja", "okulist", "optyk", "vision express", "laboratorium",
@@ -103,6 +111,7 @@ public static class Merchants
             "beauty", "nail", "paznokcie", "brwi", "rzesy", "solarium", "depilacja", "kosmetologia", "estetyczna", "optometrysta",
             "okulary", "soczewki", "lensy", "hospital", "farmacia", "apotheke", "apteekki", "pharmacie"]),
         ("shopping", [
+            "store", "retail", "fanshop", "fan shop", "megastore", "tedi", "poundland", "pounds", "kioski", "r-kioski", "inpost", "allegro.pl", "outlet",
             "allegro", "zalando", "amazon", "temu", "aliexpress", "shein", "reserved", "h&m", "zara", "cropp", "sinsay", "mohito",
             "ccc", "deichmann", "eobuwie", "modivo", "answear", "lpp", "media expert", "media markt", "rtv euro agd", "euro rtv", "x-kom",
             "komputronik", "morele", "neonet", "empik", "pepco", "action", "tk maxx", "tkmaxx", "primark", "kik", "half price", "dealz",
@@ -117,6 +126,7 @@ public static class Merchants
             "converse", "new balance", "foot locker", "sizeer", "50 style", "worldbox", "jd sports", "taniaksiazka", "swiat ksiazki",
             "matras", "bookland", "ksiegarnia"]),
         ("travel", [
+            "penzion", "aeropuerto", "aeroporto", "flughafen", "luchthaven", "aer.", "maya mobile", "airalo", "holafly", "esim", "triverna", "rent a car", "sicily by car", "goldcar", "firefly",
             "booking.com", "booking", "airbnb", "ryanair", "wizz", "wizzair", "lot.com", "lot", "polskie linie lotnicze", "finnair",
             "atlantic airways", "airways", "airlines", "airline", "easyjet", "norwegian", "lufthansa", "klm", "air france", "sas",
             "eurowings", "vueling", "iberia", "aegean", "turkish airlines", "emirates", "qatar", "enter air", "smartwings", "jet2",
@@ -150,7 +160,7 @@ public static class Merchants
             "zoologiczny", "fera", "groomer", "psi fryzjer", "karma", "pet", "pets", "dla zwierzat", "zwierzeta", "animal", "vet",
             "kocia", "psia", "zoo sklep", "krakvet", "telezoo", "apteka weterynaryjna", "psiarnia", "hotel dla psow"]),
         ("loans", [
-            "splata raty", "rata kredytu", "kredyt hipoteczny", "leasing", "kredyt", "kredytu", "rata", "raty", "splata kredytu",
+            "splata raty", "kredyt - splata raty", "rata kredytu", "kredyt hipoteczny", "leasing", "kredyt", "kredytu", "rata", "raty", "splata kredytu",
             "paypo", "twisto", "place pozniej", "blik place pozniej", "vw bank", "volkswagen bank", "volkswagen financial",
             "santander consumer", "ca auto bank", "smartney", "provident", "wonga", "vivus", "lendon", "umowa o kredyt",
             "kredyt na zakup", "cofidis", "alior raty", "mbank raty", "zagiel", "crh zagiel", "mercedes-benz bank", "bmw bank",
@@ -170,6 +180,7 @@ public static class Merchants
             "mtu", "you can drive", "ubezpieczyciel", "insurance", "assistance", "colonnade", "euroins", "wefox", "rankomat", "mubi",
             "ubezpieczenie oc", "ubezpieczenie ac", "ubezpieczenie turystyczne"]),
         ("fees", [
+            "starostwo", "gmina", "tributos", "poczta polska", "kir.com", "szafir",
             "odsetki debetowe", "podatek od odsetek", "prowizja", "oplata mies", "opl. mies", "oplata miesieczna", "oplata za prowadzenie",
             "oplata za karte", "oplata za kartę", "oplata za przelew", "oplata za wyplate", "oplata", "urzad skarbowy",
             "przelew do urzedu skarbowego", "podatek", "pit", "mandat", "kara umowna", "notariusz", "kancelaria", "e-sad", "sad rejonowy",

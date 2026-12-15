@@ -20,8 +20,11 @@ public static partial class PdfStatement
     static readonly string[] IncomeWords = ["uznanie", "wplyw", "przelew przychodzacy", "zwrot", "wynagrodzenie", "top-up", "doladowanie konta"];
     static readonly string[] SkipWords = ["saldo poczatkowe", "saldo koncowe", "saldo otwarcia", "saldo zamkniecia", "suma obciazen", "suma uznan", "razem"];
 
-    public static ImportResult Read(IEnumerable<string> lines, string account)
+    public static ImportResult Read(IEnumerable<string> input, string account)
     {
+        var lines = input as IReadOnlyList<string> ?? input.ToList();
+        if (PkoStatement.Is(lines)) return PkoStatement.Read(lines, account);
+        var sub = CsvImport.FileAccountId(string.Join("\n", lines.Take(40)));
         var blocks = new List<(DateOnly Date, List<string> Lines)>();
         foreach (var raw in lines)
         {
@@ -63,7 +66,8 @@ public static partial class PdfStatement
             foreach (var a in amounts.OrderByDescending(a => a.Match.Index)) description = description.Remove(a.Match.Index, a.Match.Length);
             description = Spaces().Replace(description.Replace('|', ' '), " ").Trim(' ', '-');
             var currency = amounts[0].Match.Groups[2].Value is var c && c.Length == 3 ? c : "PLN";
-            result.Add(new Transaction { Date = date, Amount = amount, Currency = currency, Description = description, Account = account });
+            if (amount == 0) continue;
+            result.Add(new Transaction { Date = date, Amount = amount, Currency = currency, Description = description, Account = account, SubAccount = sub });
         }
         return new(result, errors);
     }
