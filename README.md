@@ -55,8 +55,13 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
 - **🤖 Recognize unknown merchants with Claude** – no API key and nothing sent automatically: the app builds a prompt with
   **only the merchant names** you tick (no amounts, dates or account numbers), you paste it into Claude, paste the JSON answer
   back, review a preview (confidence, editable category, low-confidence items unticked) and save the result as rules.
-- **Automatic categories** – built-in rules for popular Polish merchants (Biedronka, Żabka, Orlen, Bolt, Netflix, Multisport…)
-  plus your own rules. Change one transaction's category and the app offers a rule for all similar ones.
+- **Automatic categories** – a built-in dictionary of Polish and well-known European merchants (Biedronka, Żabka, Orlen, Bolt,
+  Netflix, Multisport, Lidl, Albert Heijn, Systembolaget…) plus your own rules. Change one transaction's category and the app
+  offers a rule for all similar ones. Separate categories for **taxes & ZUS**, **benefits** (ZUS, 800+), **loans**, **cash
+  withdrawals** and **transfers to people** (BLIK), so the big numbers are never hidden in "Other".
+- **Real-world statements** – your own transfers are recognized even via Revolut / PayPal or with a family surname, while a salary
+  from a company in the same bank still counts as income; money moved to **term deposits** is shown separately
+  ("how much went to deposits") instead of disappearing; payment processors (PayU, Przelewy24, Autopay…) are stripped from names.
 - **Monthly overview** – income, expenses, balance and savings rate; spending by category; day-by-day spending;
   running balance; income vs. expenses across months (each chart has hover details and a data table).
 - **💡 Where to save** – computed from your data, with a yearly figure for each tip:
@@ -66,9 +71,17 @@ my statements to someone else's cloud. Bank apps show transactions; they don't t
 - **"What if" simulator** – cut a category by X% and see what it means per year.
 - **Try it without your data** – one click loads ~2 years of statements of a fictional family (2 people, 4 banks).
 
-| Transactions | Import | Dark mode |
-|---|---|---|
-| <img src="docs/screenshots/phone-questions.png" width="260" alt="To explain: recurring cash and BLIK questions" /> | <img src="docs/screenshots/phone-setup.png" width="260" alt="Family setup" /> | <img src="docs/screenshots/stats.png" width="360" alt="Statistics: anomalies, heatmap, savings plan" /> |
+### Screenshots
+
+All screenshots show the built-in **fictional family** (Jan and Maria) – no real data.
+
+| Statistics: unusual months and category heatmap | Savings forecast with loan end dates |
+|---|---|
+| <img src="docs/screenshots/stats.png" alt="Statistics: averages, unusual month, category × month heatmap" /> | <img src="docs/screenshots/forecast.png" alt="Savings forecast: typical pace, 2-year projection, recurring payments with last instalment" /> |
+
+| Recognize unknown merchants with Claude | Questions (phone) | Family setup (phone) | Statistics (phone, dark) |
+|---|---|---|---|
+| <img src="docs/screenshots/claude.png" width="420" alt="Claude flow: tick merchants, copy prompt, paste answer" /> | <img src="docs/screenshots/phone-questions.png" width="200" alt="To explain: recurring cash and BLIK questions" /> | <img src="docs/screenshots/phone-setup.png" width="200" alt="Family setup" /> | <img src="docs/screenshots/phone-stats.png" width="200" alt="Statistics on a phone in dark mode" /> |
 
 ## Testing – the part I care about most
 
@@ -86,7 +99,8 @@ I work in QA, so this project is built test-first and every layer is covered:
 The sample statements live in [`samples/`](samples) – and a test fails if they ever drift from the generator.
 A few real bugs these tests caught while building: `Pizzeria` not matching the `pizza` rule, and a number in a PDF
 description (`STACJA 77`) merging with the amount column (`77 200,00`), amounts over 999 without a thousands separator
-(`6200,00`) being skipped in PDFs, and identical same-day purchases being treated as duplicates.
+(`6200,00`) being skipped in PDFs, identical same-day purchases being treated as duplicates, and an unescaped quote in a merchant
+name (`RESTAURACJA "U KOWALA`) silently swallowing the rest of a CSV file – now a regression test.
 
 ## Stack
 

@@ -14,7 +14,7 @@ public class OwnNames
     {
         this.pairs = pairs;
         this.firstNames = firstNames;
-        // nazwiska z poznanych par (słowo, które nie jest imieniem domownika), bez końcówki rodzaju: osinski / osinska → osinsk
+        // nazwiska z poznanych par (słowo, które nie jest imieniem domownika), bez końcówki rodzaju: kowalski / kowalska → kowalsk
         surnames = pairs.SelectMany(p => p.Split(' ')).Where(w => !firstNames.Contains(w) && w.Length >= 4).Select(Stem).ToHashSet();
     }
 
@@ -52,12 +52,12 @@ public class OwnNames
     {
         if (pairs.Count == 0) return false;
         if (Own(t.Counterparty)) return true;
-        // „Revolut Bank UAB” + tytuł „PAWEL OSINSKI Wyslane” – przelew z własnego portfela
+        // „Revolut Bank UAB” + tytuł „JAN KOWALSKI Wyslane” – przelew z własnego portfela
         var party = Categories.Normalize(t.Counterparty);
         return Wallets.Any(w => party.Contains(w)) && Own(t.Description);
     }
 
-    /// <summary>Imię i nazwisko właściciela albo domownik z tym samym nazwiskiem („OLGA OSIŃSKA”, gdy znamy „Paweł Osiński” i domowniczkę Olgę).</summary>
+    /// <summary>Imię i nazwisko właściciela albo domownik z tym samym nazwiskiem („MARIA KOWALSKA”, gdy znamy „Jan Kowalski” i domowniczkę Marię).</summary>
     bool Own(string name)
     {
         if (Pair(name) is not { } p) return false;
@@ -66,7 +66,7 @@ public class OwnNames
         return firstNames.Contains(w[0]) && surnames.Contains(Stem(w[1])) || firstNames.Contains(w[1]) && surnames.Contains(Stem(w[0]));
     }
 
-    /// <summary>Dwa pierwsze wyrazy z samych liter, posortowane („OSIŃSKI PAWEŁ UL…” i „Paweł Osiński” → „osinski pawel”).</summary>
+    /// <summary>Dwa pierwsze wyrazy z samych liter, posortowane („KOWALSKI JAN UL…” i „Jan Kowalski” → „jan kowalski”).</summary>
     public static string? Pair(string name)
     {
         var words = Categories.Normalize(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).ToList();
