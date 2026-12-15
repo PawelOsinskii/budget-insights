@@ -177,4 +177,14 @@ public class RecognitionTests
         Assert.Equal(Categories.Transfer, own.CategoryId);
         Assert.Equal(Categories.Transfer, ownAgain.CategoryId);   // nazwisko poznane z przelewu w obrębie banku
     }
+
+    [Theory]
+    [InlineData("EURO-NET SP. Z O.O. , WARSZAWA , 616", "shopping")]   // sklep RTV, nie bankomat Euronet
+    [InlineData("BANKOMAT EURONET UL. PROSTA 1", "cash")]
+    [InlineData("RESTORANAS PRIE TILTO , VILNIUS , 440", "restaurants")]
+    [InlineData("SYSTEMBOLAGET 0101 , STOCKHOLM , 752", "bars")]
+    [InlineData("GETYOURGUIDE DEUTSCHLA , BERLIN , 276", "fun")]
+    [InlineData("BVG BERLIN AUTOMAT , BERLIN , 276", "transport")]
+    public void Foreign_card_purchases_of_known_chains_and_common_words(string desc, string expected) =>
+        Assert.Equal(expected, Cat(T("", desc, "", -30m)));
 }

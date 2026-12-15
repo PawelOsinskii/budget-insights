@@ -97,7 +97,7 @@ public static class Insights
     static readonly HashSet<string> Vague = ["sklep", "shop", "store", "market", "p", "h", "u", "phu", "s.c.", "centrala", "spolki", "spolka",
         "warszawa", "krakow", "lodz", "wroclaw", "poznan", "gdansk", "gdynia", "sopot", "szczecin", "katowice", "lublin", "lubin", "bialystok",
         "czestochowa", "radom", "rzeszow", "torun", "kielce", "olsztyn", "opole", "gliwice", "zabrze", "bytom", "sosnowiec", "bydgoszcz",
-        "innego", "banku", "bank", "wychodzacy", "przychodzacy", "express", "elixir", "helsinki", "berlin", "london", "paris", "praha", "wien", "milano", "roma", "madrid", "barcelona", "amsterdam", "pol", "poland", "polska"];
+        "innego", "banku", "bank", "wychodzacy", "przychodzacy", "express", "elixir", "online", "https", "war", "budapest", "lisboa", "beograd", "sarajevo", "oslo", "stockholm", "rotterdam", "torino", "napoli", "bucuresti", "vilnius", "kaunas", "tallinn", "valletta", "braga", "bilbao", "luton", "manchester", "preston", "sek", "chf", "ron", "eur", "helsinki", "berlin", "london", "paris", "praha", "wien", "milano", "roma", "madrid", "barcelona", "amsterdam", "pol", "poland", "polska"];
 
     public static bool IsVague(string name) =>
         Categories.Normalize(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => Vague.Contains(w.Trim('.', ',')));
