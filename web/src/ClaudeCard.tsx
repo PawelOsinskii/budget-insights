@@ -39,12 +39,12 @@ export function ClaudeCard({ categories, onApplied }: { categories: Category[]; 
   })
   const parse = () => step(async () => {
     const r = await api.claudeParse(phrases, answer)
-    setPreview(r.suggestions.map(s => ({ ...s, use: s.confidence !== 'low' }))); setErrors(r.errors)
+    setPreview(r.suggestions.map(s => ({ ...s, use: s.categoryId === 'other' || s.confidence !== 'low' }))); setErrors(r.errors)
   })
   const apply = () => step(async () => {
     const items = preview!.filter(p => p.use).map(p => ({ phrase: p.phrase, categoryId: p.categoryId }))
     const r = await api.claudeApply(items)
-    onApplied(`🤖 Zapisano ${r.rules} ${rules(r.rules)} z rozpoznania Claude.`)
+    onApplied(`🤖 Zapisano ${r.rules} ${rules(r.rules)} z rozpoznania Claude.${r.skipped ? ` Bez kategorii (nie pytamy więcej): ${r.skipped}.` : ''}`)
     setPrompt(''); setAnswer(''); setPreview(null); setErrors([]); load()
   })
 
@@ -82,7 +82,7 @@ export function ClaudeCard({ categories, onApplied }: { categories: Category[]; 
             <span><b>{p.name}</b>{p.note && <small className="muted"> – {p.note}</small>}<br />
               <small className={`conf ${p.confidence}`}>{CONF[p.confidence]}</small><small className="muted"> · {p.count}× · {money2(p.total)}</small></span></label>
           <select aria-label={`Kategoria – ${p.name}`} value={p.categoryId} onChange={e => setPreview(preview.map((x, j) => j === i ? { ...x, categoryId: e.target.value } : x))}>
-            {allowed.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+            {allowed.map(c => <option key={c.id} value={c.id}>{c.icon} {c.id === 'other' ? 'Inne – nie pytaj więcej' : c.name}</option>)}
           </select>
         </li>)}</ul>
         <button className="primary" disabled={busy || !preview.some(p => p.use)} onClick={apply}>✅ Zapisz jako reguły ({preview.filter(p => p.use).length})</button>

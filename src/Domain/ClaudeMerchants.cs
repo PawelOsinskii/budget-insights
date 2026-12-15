@@ -68,7 +68,6 @@ public static partial class ClaudeMerchants
             var m = merchants[id - 1];
             if (!seen.Add(id)) { errors.Add($"{m.Name}: powtórzona odpowiedź – wzięto pierwszą."); continue; }
             var category = Str(item, "category").Trim().ToLowerInvariant();
-            if (category == Categories.Other) continue;   // Claude nie wie – zostaje w „Do wyjaśnienia”
             if (!allowed.Contains(category)) { errors.Add($"{m.Name}: nieznana kategoria „{category}”."); continue; }
             var confidence = Str(item, "confidence").Trim().ToLowerInvariant();
             if (!Confidences.Contains(confidence)) confidence = "medium";

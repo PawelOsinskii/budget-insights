@@ -16,7 +16,13 @@ builder.Services.AddSingleton<TimeProvider>(fixedToday is { Length: > 0 }
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 var app = builder.Build();
-using (var scope = app.Services.CreateScope()) scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<Db>();
+    db.Database.Migrate();
+    // nowa wersja może lepiej rozpoznawać operacje – przelicz kategorie wgranych już wyciągów
+    await Endpoints.Recalculate(db);
+}
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

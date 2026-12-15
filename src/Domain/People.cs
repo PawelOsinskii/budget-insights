@@ -8,7 +8,20 @@ namespace Domain;
 public class OwnNames
 {
     readonly HashSet<string> pairs;
-    OwnNames(HashSet<string> pairs) => this.pairs = pairs;
+    readonly HashSet<string> firstNames;
+    readonly HashSet<string> surnames;
+    OwnNames(HashSet<string> pairs, HashSet<string> firstNames)
+    {
+        this.pairs = pairs;
+        this.firstNames = firstNames;
+        // nazwiska z poznanych par (słowo, które nie jest imieniem domownika), bez końcówki rodzaju: osinski / osinska → osinsk
+        surnames = pairs.SelectMany(p => p.Split(' ')).Where(w => !firstNames.Contains(w) && w.Length >= 4).Select(Stem).ToHashSet();
+    }
+
+    static string Stem(string surname) => surname.Length > 4 && "aiy".Contains(surname[^1]) ? surname[..^1] : surname;
+
+    /// <summary>Banki i portfele, które w przelewie do siebie wpisują jako nadawcę siebie, a Twoje imię i nazwisko dają w tytule.</summary>
+    static readonly string[] Wallets = ["revolut", "wise", "zen.com", "n26", "bunq", "curve", "paypal"];
 
     public IReadOnlyCollection<string> Pairs => pairs;
 
@@ -17,18 +30,37 @@ public class OwnNames
     public static OwnNames Learn(IEnumerable<Transaction> all, IEnumerable<string> householdNames)
     {
         var set = new HashSet<string>();
-        foreach (var n in householdNames) if (Pair(n) is { } p) set.Add(p);
+        var names = householdNames.ToList();
+        foreach (var n in names) if (Pair(n) is { } p) set.Add(p);
+        var first = names.Select(n => Categories.Normalize(n).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+            .Where(w => w is { Length: >= 2 }).Select(w => w!).ToHashSet();
         foreach (var t in all)
         {
             if (t.Counterparty.Length == 0) continue;
             var text = Categories.Normalize($"{t.Description} {t.Kind}");
             if (OwnKinds.Any(k => Categorizer.Matches(text, k)) && Pair(t.Counterparty) is { } p) set.Add(p);
         }
-        return new(set);
+        return new(set, first);
     }
 
     /// <summary>Kontrahent zaczyna się od imienia i nazwiska właściciela (w dowolnej kolejności).</summary>
-    public bool Matches(Transaction t) => pairs.Count > 0 && Pair(t.Counterparty) is { } p && pairs.Contains(p);
+    public bool Matches(Transaction t)
+    {
+        if (pairs.Count == 0) return false;
+        if (Own(t.Counterparty)) return true;
+        // „Revolut Bank UAB” + tytuł „PAWEL OSINSKI Wyslane” – przelew z własnego portfela
+        var party = Categories.Normalize(t.Counterparty);
+        return Wallets.Any(w => party.Contains(w)) && Own(t.Description);
+    }
+
+    /// <summary>Imię i nazwisko właściciela albo domownik z tym samym nazwiskiem („OLGA OSIŃSKA”, gdy znamy „Paweł Osiński” i domowniczkę Olgę).</summary>
+    bool Own(string name)
+    {
+        if (Pair(name) is not { } p) return false;
+        if (pairs.Contains(p)) return true;
+        var w = p.Split(' ');
+        return firstNames.Contains(w[0]) && surnames.Contains(Stem(w[1])) || firstNames.Contains(w[1]) && surnames.Contains(Stem(w[0]));
+    }
 
     /// <summary>Dwa pierwsze wyrazy z samych liter, posortowane („OSIŃSKI PAWEŁ UL…” i „Paweł Osiński” → „osinski pawel”).</summary>
     public static string? Pair(string name)
@@ -43,14 +75,15 @@ public class OwnNames
 public static class People
 {
     static readonly string[] PhoneTransfer = ["na telefon", "blik na telefon", "przelew na telefon", "blik p2p", "p2p", "transfer to", "transfer from", "payment from", "sent to", "received from"];
-    static readonly string[] TransferWords = ["przelew", "transfer", "przekaz"];
+    static readonly string[] TransferWords = ["przelew", "przel", "transfer", "przekaz"];
 
     /// <summary>Oznaki firmy lub instytucji w nazwie kontrahenta.</summary>
     static readonly string[] CompanyMarks = ["sp.", "sp z o", "z o.o", "z o. o", "zoo", "s.a", "s. a", "spolka", "s.c.", "sp.j", "sp.k", "ltd", "gmbh",
         "inc", "bank", "urzad", "fundacja", "stowarzyszenie", "szkola", "uczelnia", "przedszkole", ".pl", ".com", ".eu", "www", "sklep", "hotel",
         "klub", "parafia", "wspolnota", "spoldzielnia", "osrodek", "centrum", "firma", "uslugi", "zaklad", "przedsiebiorstwo", "pphu", "phu",
         "fhu", "ppuh", "biuro", "kancelaria", "gabinet", "studio", "agencja", "instytut", "towarzystwo", "zwiazek", "skarb panstwa", "gmina",
-        "miasto", "powiat", "prezydent", "starostwo", "s.r.o", "oy", "ab", "as", "bv", "srl", "spa", "sarl", "llc", "limited", "corporation"];
+        "miasto", "powiat", "prezydent", "starostwo", "s.r.o", "oy", "ab", "as", "bv", "srl", "spa", "sarl", "llc", "limited", "corporation",
+        "stichting", "worldpay", "payments", "services", "custodian"];
 
     /// <summary>Operacja to przelew (nie płatność kartą): „przelew”, „transfer”, „przekaz” w opisie lub rodzaju operacji.</summary>
     public static bool IsTransferText(Transaction t)

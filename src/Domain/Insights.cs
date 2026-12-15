@@ -14,7 +14,7 @@ public static class Insights
     /// <summary>Klucz kontrahenta: pierwsze dwa słowa bez cyfr (np. „ZABKA Z1234 WARSZAWA” → „zabka”).</summary>
     public static string Merchant(Transaction t)
     {
-        var words = Categories.Normalize(Source(t))
+        var words = Categories.Normalize(Display(t))
             .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !w.Any(char.IsDigit) && !Noise.Contains(w)).Take(2);
         return string.Join(' ', words);
     }
@@ -65,14 +65,42 @@ public static class Insights
     /// <summary>Czytelna nazwa: słowa bez cyfr i bez szumu („ZABKA Z8237 WARSZAWA PLATNOSC KARTA” → „Zabka Warszawa”).</summary>
     public static string Display(Transaction t)
     {
-        var src = Source(t);
-        var words = src.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(w => w.Any(char.IsLetter) && !w.Any(char.IsDigit) && !Noise.Contains(w.ToLowerInvariant().Trim('.', ',')))
-            .DistinctBy(w => w.ToLowerInvariant()).Take(3).Select(w => w.Length > 3 && w.All(c => !char.IsLower(c)) ? char.ToUpper(w[0]) + w[1..].ToLowerInvariant() : w);
-        var s = string.Join(' ', words);
-        if (s.Length == 0) s = src.Trim();
-        return s.Length > 40 ? s[..40] : s;
+        foreach (var src in new[] { t.Counterparty, t.Description, t.Kind })
+        {
+            var s = Clean(src);
+            if (s.Length > 0) return s.Length > 40 ? s[..40] : s;
+        }
+        var raw = Source(t).Trim();
+        return raw.Length > 40 ? raw[..40] : raw;
     }
+
+    /// <summary>Pośrednicy płatności – po nich w opisie jest już tylko ich adres („www.sklep.pl PayU S.A. ul. Grunwaldzka 186 Poznań”).</summary>
+    static readonly HashSet<string> Processors = ["payu", "paypro", "autopay", "przelewy24", "p24", "cashbill", "tpay", "dotpay"];
+
+    static string Clean(string src)
+    {
+        var words = new List<string>();
+        foreach (var raw in src.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var w = raw.Trim(',', ';');
+            var key = w.ToLowerInvariant().Trim('.', ',');
+            if (Processors.Contains(key)) break;
+            if (w.StartsWith('/') || w.Contains("//") || !w.Any(char.IsLetter) || w.Any(char.IsDigit) || Noise.Contains(key)) continue;
+            if (words.Any(x => x.Equals(w, StringComparison.OrdinalIgnoreCase))) continue;
+            words.Add(w.Length > 3 && w.All(c => !char.IsLower(c)) ? char.ToUpper(w[0]) + w[1..].ToLowerInvariant() : w);
+            if (words.Count == 3) break;
+        }
+        return string.Join(' ', words);
+    }
+
+    /// <summary>Same miasta i ogólne słowa („Sklep Warszawa”, „Helsinki”) – nie ma czego pytać Claude.</summary>
+    static readonly HashSet<string> Vague = ["sklep", "shop", "store", "market", "p", "h", "u", "phu", "s.c.", "centrala", "spolki", "spolka",
+        "warszawa", "krakow", "lodz", "wroclaw", "poznan", "gdansk", "gdynia", "sopot", "szczecin", "katowice", "lublin", "lubin", "bialystok",
+        "czestochowa", "radom", "rzeszow", "torun", "kielce", "olsztyn", "opole", "gliwice", "zabrze", "bytom", "sosnowiec", "bydgoszcz",
+        "innego", "banku", "bank", "wychodzacy", "przychodzacy", "express", "elixir", "helsinki", "berlin", "london", "paris", "praha", "wien", "milano", "roma", "madrid", "barcelona", "amsterdam", "pol", "poland", "polska"];
+
+    public static bool IsVague(string name) =>
+        Categories.Normalize(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => Vague.Contains(w.Trim('.', ',')));
 
     /// <summary>Skąd brać nazwę: kontrahent, opis, a gdy oba puste – rodzaj operacji z banku.</summary>
     static string Source(Transaction t) =>

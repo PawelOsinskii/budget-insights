@@ -44,7 +44,8 @@ public static class Questions
         // Pojedyncze wypłaty gotówki zostają w kategorii „Wypłaty gotówki” – pytamy tylko o powtarzające się (wyżej).
 
         // 2. Nieznani kontrahenci (kategoria „Inne”)
-        foreach (var g in open.Where(t => t.CategoryId == Categories.Other && !used.Contains(t.Id)).GroupBy(Insights.Merchant).Where(g => g.Key.Length > 0))
+        foreach (var g in open.Where(t => t.CategoryId == Categories.Other && !used.Contains(t.Id)).GroupBy(Insights.Merchant)
+                     .Where(g => g.Key.Length > 0 && !Insights.IsVague(g.Key)))
         {
             var items = g.OrderBy(t => t.Date).ToList();
             var total = -items.Sum(t => t.Amount);

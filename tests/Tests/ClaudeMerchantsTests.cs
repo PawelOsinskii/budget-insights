@@ -32,7 +32,8 @@ public class ClaudeMerchantsTests
             """;
         var r = ClaudeMerchants.Parse(answer, List);
         Assert.Empty(r.Errors);
-        Assert.Equal([("pizzeria napoli", "restaurants", "high"), ("abc studio", "sport", "medium")], r.Suggestions.Select(s => (s.Phrase, s.CategoryId, s.Confidence)));
+        Assert.Equal(3, r.Suggestions.Count);   // „other” też – po zapisie ta firma nie wraca do pytań
+        Assert.Equal([("restaurants", "high"), ("sport", "medium"), ("other", "low")], r.Suggestions.Select(s => (s.CategoryId, s.Confidence)));
     }
 
     [Fact]

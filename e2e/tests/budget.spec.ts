@@ -213,16 +213,17 @@ test('rozpoznaj z Claude: polecenie bez kwot, wklejona odpowiedź, podgląd z po
     {"id": ${id('Rozany')}, "category": "other", "confidence": "low"}]\n\`\`\``)
   await card.getByRole('button', { name: /Pokaż podgląd/ }).click()
   const rows = card.locator('.preview li')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.filter({ hasText: 'Rozany' }).getByRole('checkbox')).toBeChecked()   // „nie wiem” – nie pytaj więcej
   const ceramics = rows.filter({ hasText: 'Glinka' })
   await expect(ceramics).toContainText('niepewne')
   await expect(ceramics.getByRole('checkbox')).not.toBeChecked()
   // Poprawka: ceramika to zajęcia dziecka
   await ceramics.getByRole('checkbox').check()
   await ceramics.getByRole('combobox').selectOption('kids')
-  await card.getByRole('button', { name: /Zapisz jako reguły \(2\)/ }).click()
+  await card.getByRole('button', { name: /Zapisz jako reguły \(3\)/ }).click()
   await expect(page.getByText('Zapisano 2 reguły z rozpoznania Claude')).toBeVisible()
-  await expect(card.locator('.pick li')).toHaveCount(1)
+  await expect(card.locator('.pick li')).toHaveCount(0)
 
   await page.getByRole('button', { name: /Reguły/ }).click()
   await expect(page.locator('.accounts li', { hasText: 'pracownia glinka' })).toContainText('Dzieci')

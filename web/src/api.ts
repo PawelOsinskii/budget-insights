@@ -39,7 +39,7 @@ export const api = {
   unknownMerchants: () => call<MerchantInfo[]>(scoped('/api/claude/merchants')),
   claudePrompt: (phrases: string[]) => call<{ prompt: string }>(scoped('/api/claude/prompt'), json('POST', { phrases })),
   claudeParse: (phrases: string[], answer: string) => call<ParseResponse>(scoped('/api/claude/parse'), json('POST', { phrases, answer })),
-  claudeApply: (items: { phrase: string; categoryId: string }[]) => call<{ rules: number }>('/api/claude/apply', json('POST', { items })),
+  claudeApply: (items: { phrase: string; categoryId: string }[]) => call<{ rules: number; skipped: number }>('/api/claude/apply', json('POST', { items })),
   questions: () => call<Question[]>(scoped('/api/questions')),
   answer: (transactionIds: string[], categoryId: string, rulePhrase?: string, ruleAmount?: number | null) =>
     call<{ updated: number }>('/api/questions/answer', json('POST', { transactionIds, categoryId, rulePhrase, ruleAmount })),

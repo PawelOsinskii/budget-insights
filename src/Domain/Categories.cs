@@ -12,6 +12,8 @@ public static class Categories
 
     public const string People = "people";
     public const string PeopleIn = "people_in";
+    public const string Taxes = "taxes";
+    public const string Benefits = "benefits";
 
     /// <summary>Kategorie wbudowane. Essential – wydatki trudne do ograniczenia (podpowiedzi oszczędzania je pomijają).</summary>
     public static readonly IReadOnlyList<Category> All =
@@ -35,12 +37,14 @@ public static class Categories
         new("insurance", "Ubezpieczenia", "🛡️", Essential: true),
         new("loans", "Kredyty i raty", "🏦", Essential: true),
         new("savings", "Oszczędności i inwestycje", "🐷", Essential: true),
-        new("fees", "Opłaty, odsetki i podatki", "🧾"),
+        new(Taxes, "Podatki i ZUS", "🏛️", Essential: true),
+        new("fees", "Opłaty i odsetki", "🧾"),
         new("gambling", "Zakłady i gry losowe", "🎰"),
         new(People, "Przelewy do osób", "👥"),
         new("cash", "Wypłaty gotówki", "💵"),
         new(Other, "Inne", "❔"),
         new(Income, "Wpływy", "💰", Income: true),
+        new(Benefits, "Świadczenia (ZUS, 800+)", "🍼", Income: true),
         new(PeopleIn, "Przelewy od osób", "🤝", Income: true),
         new(Transfer, "Przelewy własne", "🔄"),
     ];

@@ -68,7 +68,7 @@ public class RecognitionTests
     [InlineData("ZAKUP BILETU MIEJSKIEGO", "Warszawa", "", "transport")]
     [InlineData("WYPŁATA GOTÓWKI", "ul Długa 1 Warszawa", "", "cash")]
     [InlineData("", "ODSETKI DEBETOWE", "", "fees")]
-    [InlineData("", "PODATEK OD ODSETEK", "", "fees")]
+    [InlineData("", "PODATEK OD ODSETEK", "", "taxes")]
     [InlineData("BLIK TRANSAKCJA HAZARD", "", "Zakłady", "gambling")]
     [InlineData("SPŁATA BLIK PŁACĘ PÓŹNIEJ", "", "", "loans")]
     [InlineData("", "LUFTHANSA 1234567, FRANKFURT , 276", "", "travel")]
@@ -106,4 +106,61 @@ public class RecognitionTests
         var unknown = Questions.For(list).Where(q => q.Kind == "unknown").Select(q => q.Title).ToList();
         Assert.Equal(["Pracownia Glinka Warszawa"], unknown);
     }
+
+    // ——— Podatki, ZUS, świadczenia (dane wymyślone) ———
+
+    [Theory]
+    [InlineData("PRZELEW ZEWNĘTRZNY DO ZUS", "WPŁATA DO ZUS", "ZAKŁAD UBEZPIECZEŃ SPOŁECZNYCH", -1600, "taxes")]   // nie „Ubezpieczenia”
+    [InlineData("PRZELEW PODATKOWY", "N1234567890 26M03 VAT-7", "URZĄD SKARBOWY CENTRUM ROZLICZENIOWE", -900, "taxes")]
+    [InlineData("PRZELEW PODATKOWY", "N1234567890 26M03 PIT-28", "URZĄD SKARBOWY", -400, "taxes")]
+    [InlineData("OBCIĄŻENIE", "PODATEK OD ODSETEK", "", -3, "taxes")]
+    [InlineData("OBCIĄŻENIE", "ODSETKI DEBETOWE", "", -12, "fees")]
+    [InlineData("PRZELEW PRZYCH. RODZINNY", "Świadczenie ZUS Św. wychowawcze", "ZUS Centrum Obsługi Świadczeń dla Rodzin", 800, "benefits")]
+    [InlineData("PRZELEW PRZYCHODZĄCY", "Emerytura", "ZAKŁAD UBEZPIECZEŃ SPOŁECZNYCH", 2500, "benefits")]
+    [InlineData("PRZELEW WYCHODZĄCY", "POLISA OC 123", "PZU SA", -600, "insurance")]
+    public void Taxes_zus_and_benefits_have_their_own_categories(string kind, string desc, string party, decimal amount, string expected) =>
+        Assert.Equal(expected, Cat(T(kind, desc, party, amount)));
+
+    [Fact]
+    public void Vat_account_moves_are_own_transfers() =>
+        Assert.Equal(Categories.Transfer, Cat(T("PP/PRZELEW VAT PRZYCH. WŁASNY ZUS", "WPŁATA DO ZUS", "", 1600m)));
+
+    [Fact]
+    public void Money_from_your_own_revolut_is_a_transfer_not_income()
+    {
+        var own = T("PRZELEW WEWNĘTRZNY WYCHODZĄCY", "Przelew własny", "JAN PRZYKLADOWY", -100m);
+        var revolut = T("PRZELEW NATYCHMIASTOWY PRZYCHODZ.", "JAN PRZYKLADOWY Wyslane", "Revolut Bank UAB", 2000m);
+        var gift = T("PRZELEW NATYCHMIASTOWY PRZYCHODZ.", "ADAM NOWAK Wyslane", "Revolut Bank UAB", 50m);
+        Categorizer.Apply([own, revolut, gift], [], ["Jan", "Maria"]);
+        Assert.Equal(Categories.Transfer, revolut.CategoryId);
+        Assert.NotEqual(Categories.Transfer, gift.CategoryId);
+    }
+
+    [Fact]
+    public void Household_member_with_the_same_surname_is_an_own_transfer()
+    {
+        var own = T("PRZELEW WEWNĘTRZNY WYCHODZĄCY", "Przelew własny", "JAN PRZYKŁADOWY", -100m);
+        var wife = T("PRZELEW PRZYCHODZĄCY", "na rachunki", "MARIA PRZYKŁADOWA UL. DŁUGA 1", 1000m);
+        var sister = T("PRZELEW PRZYCHODZĄCY", "na urodziny", "ANNA PRZYKŁADOWA", 100m);   // nie domowniczka
+        Categorizer.Apply([own, wife, sister], [], ["Jan", "Maria"]);
+        Assert.Equal(Categories.Transfer, wife.CategoryId);
+        Assert.Equal(Categories.PeopleIn, sister.CategoryId);
+    }
+
+    [Theory]
+    [InlineData("PŁATNOŚĆ BLIK W INTERNECIE", "/OPT/X///// BPID:AB12CD Platnosc", "sklepzrybami.pl PayU S.A. ul. Prosta 1 Poznan", "sklepzrybami.pl")]
+    [InlineData("PRZELEW DO INNEGO BANKU", "/OPT/X///// PayU XX123X", "PayU S.A. ul. Prosta 1 Poznan", "Innego Banku")]
+    [InlineData("ZAKUP PRZY UŻYCIU KARTY", "", "KAWIARNIA POD LIPA KRAKOW", "Kawiarnia POD Lipa")]
+    public void Display_names_skip_payment_processor_addresses_and_codes(string kind, string desc, string party, string expected) =>
+        Assert.Equal(expected, Insights.Display(T(kind, desc, party, -20m)));
+
+    [Theory]
+    [InlineData("Helsinki", true)]
+    [InlineData("Sklep Warszawa", true)]
+    [InlineData("Kawiarnia Krakow", false)]
+    public void Only_city_and_generic_names_are_vague(string name, bool vague) => Assert.Equal(vague, Insights.IsVague(name));
+
+    [Fact]
+    public void Incoming_payout_from_a_payment_company_is_not_a_person() =>
+        Assert.Equal(Categories.Income, Cat(T("PRZELEW PRZYCHODZĄCY", "/OPF/AU/123 wyplata", "STICHTING CUSTODIAN WORLDPAY", 300m)));
 }

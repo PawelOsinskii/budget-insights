@@ -14,7 +14,18 @@ public static class Merchants
             "wczesn.spl.karty", "splata karty", "splata zadluzenia karty", "splata karty kredytowej",
             "zasil.lokaty", "zasilenie lokaty", "kap. z lok", "operacje na lokatach", "zalozenie lokaty", "lokata", "lokaty",
             "wymiana waluty", "kantor", "revolut**", "doladowanie revolut", "top-up", "topup", "zasilenie konta oszczednosciowego",
-            "przelew na konto oszczednosciowe", "przelew z konta oszczednosciowego"]),
+            "przelew na konto oszczednosciowe", "przelew z konta oszczednosciowego",
+            // rachunek VAT (podzielona płatność) – przeksięgowania między własnymi rachunkami
+            "pp/przelew vat", "przelew vat przych. wlasny", "przelew vat wychodzacy techn"]),
+        (Categories.Taxes, [
+            "urzad skarbowy", "przelew podatkowy", "przelew do urzedu skarbowego", "mikrorachunek podatkowy", "podatek", "pit",
+            "pit-28", "pit-36", "pit-37", "vat-7", "jpk", "cit", "podatek od odsetek", "podatek dochodowy", "zaliczka na podatek",
+            "zus", "zaklad ubezpieczen spolecznych", "wplata do zus", "przelew do zus", "skladka zus", "skladki zus", "krus",
+            "skladka zdrowotna", "pue zus"]),
+        (Categories.Benefits, [
+            "swiadczenie", "swiadczenie wychowawcze", "800 plus", "500 plus", "800+", "zasilek", "zus swiadczenie", "emerytura", "renta",
+            "przelew przych. rodzinny", "rodzinny kapital opiekunczy", "becikowe", "zus", "zaklad ubezpieczen spolecznych", "krus",
+            "swiadczenie postojowe", "dobry start", "300 plus"]),
         ("groceries", [
             "supermarket", "minimarket", "mini market", "supermercado", "supermercato", "potraviny", "jumbo", "albert heijn", "sainsbury", "sainsburys", "co-op", "spar express", "sklep spoz", "piekarnicz", "wedel", "e.wedel", "carrefour market", "intermarket", "lidl.pl",
             "biedronka", "jmp s.a", "lidl", "zabka", "auchan", "carrefour", "kaufland", "dino", "netto", "lewiatan", "stokrotka", "frisco",
@@ -181,10 +192,9 @@ public static class Merchants
             "ubezpieczenie oc", "ubezpieczenie ac", "ubezpieczenie turystyczne"]),
         ("fees", [
             "starostwo", "gmina", "tributos", "poczta polska", "kir.com", "szafir",
-            "odsetki debetowe", "podatek od odsetek", "prowizja", "oplata mies", "opl. mies", "oplata miesieczna", "oplata za prowadzenie",
-            "oplata za karte", "oplata za kartę", "oplata za przelew", "oplata za wyplate", "oplata", "urzad skarbowy",
-            "przelew do urzedu skarbowego", "podatek", "pit", "mandat", "kara umowna", "notariusz", "kancelaria", "e-sad", "sad rejonowy",
-            "oplata skarbowa", "zus", "ifirma", "infakt", "fakturownia", "wfirma", "ksiegowa", "biuro rachunkowe", "odsetki karne",
+            "odsetki debetowe", "prowizja", "oplata mies", "opl. mies", "oplata miesieczna", "oplata za prowadzenie",
+            "oplata za karte", "oplata za kartę", "oplata za przelew", "oplata za wyplate", "oplata", "mandat", "kara umowna", "notariusz", "kancelaria", "e-sad", "sad rejonowy",
+            "oplata skarbowa", "ifirma", "infakt", "fakturownia", "wfirma", "ksiegowa", "biuro rachunkowe", "odsetki karne",
             "monit", "windykacja", "komornik", "oplata administracyjna", "fee", "service fee", "commission", "bank fee",
             "przewalutowanie", "currency conversion", "oplata za sms", "oplata za konto", "urzad", "gov.pl", "epuap", "paszport",
             "dowod osobisty", "oplata za wydanie"]),
@@ -198,7 +208,7 @@ public static class Merchants
         (Categories.Income, [
             "wynagrodzenie", "pensja", "premia", "zwrot podatku", "wyplata wynagrodzenia", "cashback", "odsetki premiowe",
             "kapitalizacja ods", "ods. z lok", "odsetki od", "zwrot", "wyplata zwrotow", "refund", "salary", "dywidenda",
-            "swiadczenie", "800 plus", "500 plus", "800+", "zasilek", "zus swiadczenie", "emerytura", "renta", "stypendium",
+            "stypendium",
             "honorarium", "zwrot kosztow", "delegacja"]),
     ];
 }

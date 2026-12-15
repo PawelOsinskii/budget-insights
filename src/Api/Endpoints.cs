@@ -389,13 +389,20 @@ public static class Endpoints
             foreach (var i in items)
             {
                 var phrase = i.Phrase.Trim();
+                if (i.CategoryId == Categories.Other)
+                {
+                    // Claude też nie wie – zostaje w „Inne” i nie pytamy więcej
+                    if (await db.Dismissed.FindAsync($"unk:{phrase}") is null) db.Dismissed.Add(new DismissedRow { Key = $"unk:{phrase}" });
+                    continue;
+                }
                 var existing = rules.FirstOrDefault(r => r.Amount is null && string.Equals(r.Phrase, phrase, StringComparison.OrdinalIgnoreCase));
                 if (existing is not null) existing.CategoryId = i.CategoryId;
                 else db.Rules.Add(new RuleRow { Phrase = phrase, CategoryId = i.CategoryId });
             }
             await db.SaveChangesAsync();
             await Recalculate(db);
-            return Results.Ok(new { rules = items.Count });
+            var skipped = items.Count(i => i.CategoryId == Categories.Other);
+            return Results.Ok(new { rules = items.Count - skipped, skipped });
         });
 
         // Podział operacji na kategorie (np. gotówka); pusta lista – cofnięcie podziału
@@ -486,7 +493,8 @@ public static class Endpoints
 
     /// <summary>Nieznane firmy (kategoria „Inne”, bez gotówki i powtarzalnych przelewów do osób) – od największej sumy.</summary>
     static async Task<List<MerchantInfo>> Unknown(Db db, Guid? person) =>
-        Questions.For(await Scope(db, person, expand: false)).Where(q => q.Kind == "unknown")
+        Questions.For(await Scope(db, person, expand: false), (await db.Dismissed.AsNoTracking().Select(d => d.Key).ToListAsync()).ToHashSet())
+            .Where(q => q.Kind == "unknown")
             .Take(ClaudeMerchants.MaxMerchants).Select(q => new MerchantInfo(q.Phrase, q.Title, q.Count, q.Total)).ToList();
 
     static async Task<List<MerchantInfo>> Chosen(Db db, Guid? person, IReadOnlyList<string> phrases)
@@ -552,7 +560,7 @@ public static class Endpoints
     }
 
     /// <summary>Po każdej zmianie: przelewy własne od nowa (bez ręcznych) i kategorie z reguł.</summary>
-    static async Task<int> Recalculate(Db db)
+    internal static async Task<int> Recalculate(Db db)
     {
         var all = await db.Transactions.ToListAsync();
         foreach (var t in all.Where(t => !t.CategoryManual)) t.IsTransfer = false;
